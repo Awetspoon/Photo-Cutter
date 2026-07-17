@@ -8,9 +8,7 @@ Photo Cutter currently supports the latest release on the `main` branch and late
 
 Please do not open public issues for security vulnerabilities.
 
-Report privately by email:
-
-- `mratcliff1995@gmail.com`
+Use [GitHub's private vulnerability reporting form](https://github.com/Awetspoon/Photo-Cutter/security/advisories/new). This keeps reports and follow-up details private until a fix is ready.
 
 Include:
 
@@ -19,4 +17,4 @@ Include:
 - Potential impact
 - Optional proof-of-concept
 
-We will acknowledge receipt and provide an update as soon as possible.
+The project maintainers will acknowledge the report and provide an update as soon as possible.

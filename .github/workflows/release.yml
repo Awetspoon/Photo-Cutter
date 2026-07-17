@@ -4,12 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release tag (example: v1.0.0)'
-        required: true
-        type: string
 
 permissions:
   contents: write
@@ -30,41 +24,60 @@ jobs:
       - name: Resolve release tag
         id: tag
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          if ("${{ github.ref_type }}" -eq "tag") {
-            $tag = "${{ github.ref_name }}"
-          }
-          else {
-            $tag = "${{ inputs.tag }}"
-          }
-
-          if ([string]::IsNullOrWhiteSpace($tag)) {
-            throw "Release tag is required."
-          }
-
-          if (-not $tag.StartsWith("v")) {
-            throw "Release tag must start with 'v' (example: v1.0.0)."
+          $tag = $env:RELEASE_TAG
+          if ($tag -notmatch '^v(?<version>\d+\.\d+\.\d+)$') {
+            throw "Release tag must use full semantic versioning (example: v1.2.0)."
           }
 
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$($Matches['version'])" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-      - name: Restore
-        run: dotnet restore .\\solution\\ImageUiSlicer\\ImageUiSlicer.csproj
+      - name: Restore solution
+        run: dotnet restore .\\solution\\ImageUiSlicer.sln
+
+      - name: Build solution
+        run: dotnet build .\\solution\\ImageUiSlicer.sln -c Release --no-restore
+
+      - name: Run regression checks
+        run: dotnet run --project .\\solution\\ImageUiSlicer.Tests\\ImageUiSlicer.Tests.csproj -c Release --no-build
 
       - name: Publish single-file executable
-        run: dotnet publish .\\solution\\ImageUiSlicer\\ImageUiSlicer.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true /p:IncludeAllContentForSelfExtract=true /p:EnableCompressionInSingleFile=true /p:DebugType=None /p:DebugSymbols=false
+        run: dotnet publish .\\solution\\ImageUiSlicer\\ImageUiSlicer.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true /p:IncludeAllContentForSelfExtract=true /p:EnableCompressionInSingleFile=true /p:DebugType=None /p:DebugSymbols=false /p:Version=${{ steps.tag.outputs.version }} /p:AssemblyVersion=${{ steps.tag.outputs.version }}.0 /p:FileVersion=${{ steps.tag.outputs.version }}.0 /p:InformationalVersion=${{ steps.tag.outputs.version }}
 
-      - name: Prepare release assets
+      - name: Prepare verified release assets and notes
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
         run: |
           New-Item -ItemType Directory -Force .\\release-assets | Out-Null
-          Copy-Item .\\solution\\ImageUiSlicer\\bin\\Release\\net8.0-windows\\win-x64\\publish\\ImageUiSlicer.exe .\\release-assets\\PhotoCutter.exe -Force
+          $publishedApp = '.\\solution\\ImageUiSlicer\\bin\\Release\\net8.0-windows\\win-x64\\publish\\ImageUiSlicer.exe'
+          $releaseApp = '.\\release-assets\\PhotoCutter.exe'
+          if (-not (Test-Path -LiteralPath $publishedApp)) {
+            throw "Published executable was not found: $publishedApp"
+          }
+
+          Copy-Item -LiteralPath $publishedApp -Destination $releaseApp -Force
+          $hash = (Get-FileHash -LiteralPath $releaseApp -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  PhotoCutter.exe" | Set-Content -LiteralPath '.\\release-assets\\PhotoCutter.exe.sha256' -Encoding ascii
+
+          $releaseNotes = ".\\docs\\releases\\$env:RELEASE_TAG.md"
+          if (-not (Test-Path -LiteralPath $releaseNotes)) {
+            throw "Release notes were not found: $releaseNotes"
+          }
+
+          Copy-Item -LiteralPath $releaseNotes -Destination '.\\release-assets\\release-notes.md' -Force
 
       - name: Publish GitHub release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           name: Photo Cutter ${{ steps.tag.outputs.tag }}
-          generate_release_notes: true
+          body_path: release-assets/release-notes.md
+          fail_on_unmatched_files: true
+          make_latest: true
           files: |
             release-assets/PhotoCutter.exe
+            release-assets/PhotoCutter.exe.sha256

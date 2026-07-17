@@ -5,25 +5,21 @@ This repository publishes Photo Cutter through GitHub Releases.
 ## Automated release flow (recommended)
 
 1. Ensure `main` contains your final release commit.
-2. Create and push a semantic version tag:
+2. Create an annotated semantic version tag and push only that tag:
 
    ```powershell
-   git tag v1.0.2
-   git push origin v1.0.2
+   git tag -a v1.2.0 -m "Photo Cutter v1.2.0"
+   git push origin v1.2.0
    ```
 
 3. GitHub Actions workflow `Release Windows App` will:
-   - Restore and build the project
+   - Restore and build the complete solution
+   - Run every regression check
    - Publish a single-file Windows executable
    - Create/update a GitHub Release
-   - Upload one asset: `PhotoCutter.exe`
+   - Upload `PhotoCutter.exe` and its SHA-256 checksum
 
-## Manual release flow
-
-1. Open GitHub Actions -> `Release Windows App`.
-2. Click `Run workflow`.
-3. Enter a valid version tag (example `v1.0.2`).
-4. Run workflow and confirm release asset upload.
+The release workflow is tag-only so the published executable always comes from the tagged commit.
 
 ## Local publish command
 

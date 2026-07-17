@@ -24,6 +24,4 @@ Project maintainers may remove, edit, or reject comments, commits, issues, and p
 
 ## Reporting
 
-Report concerns privately to:
-
-- `mratcliff1995@gmail.com`
+Use GitHub's built-in content reporting tools for abusive content. For project-specific concerns, open a brief issue without including private or sensitive details so a maintainer can arrange an appropriate follow-up.
