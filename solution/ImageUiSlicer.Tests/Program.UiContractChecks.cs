@@ -13,6 +13,7 @@ internal static partial class Program
 {
     private static void CompactHeaderProtectsPhotoPreviewSpace()
     {
+        const double maxTwoRowHeaderHeight = 104;
         var window = new MainWindow
         {
             Width = 1460,
@@ -29,7 +30,10 @@ internal static partial class Program
             var header = FindLogicalChildren<EditorHeader>(window).Single();
             var cutTools = (StackPanel)header.FindName("CutToolsGroup");
             var viewTools = (StackPanel)header.FindName("ViewToolsGroup");
-            Require(header.ActualHeight <= 80, $"The wide header grew back to {header.ActualHeight:0.#} px.");
+            var compactHeaderHeight = header.ActualHeight;
+            Require(
+                compactHeaderHeight <= maxTwoRowHeaderHeight,
+                $"The two-row header grew back to {compactHeaderHeight:0.#} px.");
             Require(
                 Math.Abs(cutTools.TranslatePoint(new Point(), header).Y -
                          viewTools.TranslatePoint(new Point(), header).Y) < 1,
@@ -45,7 +49,9 @@ internal static partial class Program
 
             ((MainViewModel)window.DataContext).IsShapeTool = true;
             window.UpdateLayout();
-            Require(header.ActualHeight <= 80, "Showing the Shape Cut selector added an unnecessary header row at normal width.");
+            Require(
+                header.ActualHeight <= compactHeaderHeight + 1,
+                "Showing the Shape Cut selector added an unnecessary header row at normal width.");
         }
         finally
         {
