@@ -14,6 +14,7 @@ internal static partial class Program
     private static void CompactHeaderProtectsPhotoPreviewSpace()
     {
         const double maxTwoRowHeaderHeight = 104;
+        const double wideHeaderContractWidth = 1436;
         var window = new MainWindow
         {
             Width = 1460,
@@ -28,6 +29,8 @@ internal static partial class Program
             window.UpdateLayout();
 
             var header = FindLogicalChildren<EditorHeader>(window).Single();
+            header.Width = wideHeaderContractWidth;
+            window.UpdateLayout();
             var cutTools = (StackPanel)header.FindName("CutToolsGroup");
             var viewTools = (StackPanel)header.FindName("ViewToolsGroup");
             var compactHeaderHeight = header.ActualHeight;
