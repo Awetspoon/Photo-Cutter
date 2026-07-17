@@ -47,7 +47,7 @@ jobs:
       - name: Publish single-file executable
         run: dotnet publish .\\solution\\ImageUiSlicer\\ImageUiSlicer.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true /p:IncludeAllContentForSelfExtract=true /p:EnableCompressionInSingleFile=true /p:DebugType=None /p:DebugSymbols=false /p:Version=${{ steps.tag.outputs.version }} /p:AssemblyVersion=${{ steps.tag.outputs.version }}.0 /p:FileVersion=${{ steps.tag.outputs.version }}.0 /p:InformationalVersion=${{ steps.tag.outputs.version }}
 
-      - name: Prepare verified release assets and notes
+      - name: Prepare release asset and notes
         shell: pwsh
         env:
           RELEASE_TAG: ${{ steps.tag.outputs.tag }}
@@ -60,8 +60,6 @@ jobs:
           }
 
           Copy-Item -LiteralPath $publishedApp -Destination $releaseApp -Force
-          $hash = (Get-FileHash -LiteralPath $releaseApp -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  PhotoCutter.exe" | Set-Content -LiteralPath '.\\release-assets\\PhotoCutter.exe.sha256' -Encoding ascii
 
           $releaseNotes = ".\\docs\\releases\\$env:RELEASE_TAG.md"
           if (-not (Test-Path -LiteralPath $releaseNotes)) {
@@ -80,4 +78,3 @@ jobs:
           make_latest: true
           files: |
             release-assets/PhotoCutter.exe
-            release-assets/PhotoCutter.exe.sha256

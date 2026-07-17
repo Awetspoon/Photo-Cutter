@@ -17,7 +17,7 @@ This repository publishes Photo Cutter through GitHub Releases.
    - Run every regression check
    - Publish a single-file Windows executable
    - Create/update a GitHub Release
-   - Upload `PhotoCutter.exe` and its SHA-256 checksum
+   - Upload one clear download: `PhotoCutter.exe`
 
 The release workflow is tag-only so the published executable always comes from the tagged commit.
 
