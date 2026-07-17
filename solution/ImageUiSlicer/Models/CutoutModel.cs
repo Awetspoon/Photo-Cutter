@@ -7,7 +7,7 @@ namespace ImageUiSlicer.Models;
 public sealed class CutoutModel : ObservableObject
 {
     private string _id = Guid.NewGuid().ToString("N");
-    private string _name = "Cutout";
+    private string _name = "Cut-out";
     private bool _isVisible = true;
     private PathGeometryModel _geometry = new();
     private BBox _bbox = new(0, 0, 0, 0);
@@ -89,10 +89,12 @@ public sealed class CutoutModel : ObservableObject
     public bool HasAutoConfidence => AutoConfidence.HasValue;
 
     [JsonIgnore]
-    public string ConfidenceLabel => AutoConfidence.HasValue ? $"{AutoConfidence.Value * 100:0}% confidence" : "manual";
+    public string ConfidenceLabel => AutoConfidence.HasValue ? $"{AutoConfidence.Value * 100:0}% confidence" : string.Empty;
 
-    public string SizeLabel => $"{BBox.W} x {BBox.H}";
+    [JsonIgnore]
+    public string SizeLabel => $"{BBox.W} × {BBox.H}";
 
+    [JsonIgnore]
     public string BoundsLabel => $"X {BBox.X}, Y {BBox.Y}, W {BBox.W}, H {BBox.H}";
 
     public CutoutModel DeepClone()

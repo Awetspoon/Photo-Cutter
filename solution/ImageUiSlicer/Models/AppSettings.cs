@@ -12,17 +12,23 @@ public sealed class AppSettings
 
     public string LastExportPreset { get; set; } = "custom";
 
-    public double LastAutoDetectStrength { get; set; } = 65;
-
     public string LastOpenFolder { get; set; } = string.Empty;
 
     public string LastImageFolder { get; set; } = string.Empty;
 
-    public double LastLeftPaneWidth { get; set; } = 228;
+    public double LastLeftPaneWidth { get; set; } = 220;
 
-    public double LastRightPaneWidth { get; set; } = 258;
+    public double LastRightPaneWidth { get; set; } = 240;
+
+    public int PaneLayoutVersion { get; set; }
 
     public bool LastPreviewFocusMode { get; set; }
 
-    public bool LastShowCanvasHud { get; set; } = true;
+    public int LastPrecisionMagnifierZoom { get; set; } = 5;
+
+    public string LastCutLineColor { get; set; } = "Orange";
+
+    public bool LastLightMode { get; set; }
+
+    public bool LastSmoothZoomPreview { get; set; } = true;
 }

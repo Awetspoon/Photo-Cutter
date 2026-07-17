@@ -7,11 +7,11 @@ Thanks for improving Photo Cutter.
 1. Install .NET SDK 8.x.
 2. Restore packages:
    ```powershell
-   dotnet restore .\\solution\\ImageUiSlicer\\ImageUiSlicer.csproj
+   dotnet restore .\\solution\\ImageUiSlicer.sln
    ```
 3. Run locally:
    ```powershell
-   dotnet run --project .\\solution\\ImageUiSlicer\\ImageUiSlicer.csproj
+   dotnet run --project .\\solution\\ImageUiSlicer\\ImageUiSlicer.csproj -c Release
    ```
 
 ## Pull request guidelines
@@ -22,7 +22,8 @@ Thanks for improving Photo Cutter.
 - Update docs for any user-facing workflow changes.
 - Ensure build passes before pushing:
   ```powershell
-  dotnet build .\\solution\\ImageUiSlicer\\ImageUiSlicer.csproj -c Release
+  dotnet build .\\solution\\ImageUiSlicer.sln -c Release
+  dotnet run --project .\\solution\\ImageUiSlicer.Tests\\ImageUiSlicer.Tests.csproj -c Release
   ```
 
 ## Commit style

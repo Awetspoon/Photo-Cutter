@@ -20,8 +20,8 @@ body:
       description: Exact clicks/inputs so we can reproduce.
       placeholder: |
         1. Open image ...
-        2. Select Polygon ...
-        3. Click Commit Cutout ...
+        2. Select Click Around ...
+        3. Select Save Cut-out ...
     validations:
       required: true
   - type: input
@@ -29,7 +29,7 @@ body:
     attributes:
       label: App version
       description: Release version or commit hash.
-      placeholder: v1.0.0
+      placeholder: v1.2.0
   - type: dropdown
     id: os
     attributes:

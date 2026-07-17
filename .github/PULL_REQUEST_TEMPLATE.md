@@ -12,7 +12,8 @@ Describe the change and why it is needed.
 
 ## Verification
 
-- [ ] `dotnet build .\\solution\\ImageUiSlicer\\ImageUiSlicer.csproj -c Release` passes
+- [ ] `dotnet build .\\solution\\ImageUiSlicer.sln -c Release` passes
+- [ ] Regression checks pass
 - [ ] Manual run tested
 - [ ] Screenshots attached (if UI changed)
 

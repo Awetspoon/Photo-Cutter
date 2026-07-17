@@ -13,15 +13,27 @@ public sealed class SettingsService
 
     private readonly string _root;
     private readonly string _fallbackRoot;
+    private readonly string[] _legacySettingsPaths;
 
     public SettingsService()
     {
         _root = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "ImageUiSlicer");
+            "Photo Cutter");
         _fallbackRoot = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ImageUiSlicer");
+            "Photo Cutter");
+        _legacySettingsPaths =
+        [
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "ImageUiSlicer",
+                "settings.json"),
+            Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ImageUiSlicer",
+                "settings.json"),
+        ];
 
         TryEnsureDirectory(_root);
         TryEnsureDirectory(_fallbackRoot);
@@ -33,20 +45,29 @@ public sealed class SettingsService
 
     public AppSettings Load()
     {
-        try
-        {
-            if (!File.Exists(SettingsPath))
-            {
-                return TryLoadFallback();
-            }
+        var candidates = new[] { SettingsPath, FallbackSettingsPath }
+            .Concat(_legacySettingsPaths)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(File.Exists)
+            .OrderByDescending(GetLastWriteTimeUtc);
 
-            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath), SerializerOptions) ?? new AppSettings();
-        }
-        catch (Exception ex)
+        foreach (var path in candidates)
         {
-            Debug.WriteLine($"Photo Cutter settings load failed at '{SettingsPath}': {ex}");
-            return TryLoadFallback();
+            try
+            {
+                var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), SerializerOptions);
+                if (settings is not null)
+                {
+                    return settings;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Photo Cutter settings load failed at '{path}': {ex}");
+            }
         }
+
+        return new AppSettings();
     }
 
     public void Save(AppSettings settings)
@@ -65,23 +86,6 @@ public sealed class SettingsService
         Debug.WriteLine("Photo Cutter settings save skipped because both settings locations are unavailable.");
     }
 
-    private AppSettings TryLoadFallback()
-    {
-        try
-        {
-            if (File.Exists(FallbackSettingsPath))
-            {
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FallbackSettingsPath), SerializerOptions) ?? new AppSettings();
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Photo Cutter settings fallback load failed at '{FallbackSettingsPath}': {ex}");
-        }
-
-        return new AppSettings();
-    }
-
     private static bool TryWriteFile(string path, string content)
     {
         try
@@ -92,7 +96,7 @@ public sealed class SettingsService
                 Directory.CreateDirectory(directory);
             }
 
-            File.WriteAllText(path, content);
+            AtomicFile.WriteAllText(path, content);
             return true;
         }
         catch (Exception ex)
@@ -111,6 +115,18 @@ public sealed class SettingsService
         catch (Exception ex)
         {
             Debug.WriteLine($"Photo Cutter settings directory unavailable '{path}': {ex.Message}");
+        }
+    }
+
+    private static DateTime GetLastWriteTimeUtc(string path)
+    {
+        try
+        {
+            return File.GetLastWriteTimeUtc(path);
+        }
+        catch
+        {
+            return DateTime.MinValue;
         }
     }
 }

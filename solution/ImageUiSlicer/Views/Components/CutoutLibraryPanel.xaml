@@ -1,0 +1,364 @@
+<UserControl x:Class="ImageUiSlicer.Views.Components.CutoutLibraryPanel"
+             x:Name="Root"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:infra="clr-namespace:ImageUiSlicer.Infrastructure">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ImageUiSlicer;component/Themes/EditorButtonStyles.xaml" />
+                <ResourceDictionary Source="/ImageUiSlicer;component/Themes/EditorInputStyles.xaml" />
+                <ResourceDictionary Source="/ImageUiSlicer;component/Themes/EditorCollectionStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+            <infra:BooleanOrConverter x:Key="BooleanOr" />
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <TabControl>
+        <TabItem Header="CUT-OUTS"
+                 Style="{StaticResource PanelTabItemStyle}"
+                 ToolTip="Manage finished cut-outs and their export order.">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="{Binding Project.Cutouts.Count, StringFormat=Cut-outs ({0})}"
+                               Foreground="{DynamicResource TextBrush}"
+                               FontSize="15"
+                               FontWeight="SemiBold" />
+                    <TextBlock Margin="0,2,0,0"
+                               Foreground="{DynamicResource MutedBrush}"
+                               FontSize="11.5"
+                               TextWrapping="Wrap"
+                               Text="Saved in export order." />
+                    <Grid Margin="0,6,0,8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button Grid.Row="0"
+                                Grid.Column="0"
+                                Grid.ColumnSpan="2"
+                                Content="Save Cut-out"
+                                Style="{StaticResource PanelAccentButtonStyle}"
+                                Click="Commit_Click"
+                                Margin="0,0,0,4">
+                            <Button.IsEnabled>
+                                <MultiBinding Converter="{StaticResource BooleanOr}">
+                                    <Binding Path="CanCommitOrFinalizeSelection" />
+                                    <Binding ElementName="Root" Path="CanFinalizePendingPolygon" />
+                                </MultiBinding>
+                            </Button.IsEnabled>
+                        </Button>
+
+                        <Button Grid.Row="1"
+                                Grid.Column="0"
+                                Content="Delete"
+                                Style="{StaticResource PanelActionButtonStyle}"
+                                Click="Delete_Click"
+                                IsEnabled="{Binding HasSelectedCutout}"
+                                Margin="0,0,4,4" />
+                        <Button Grid.Row="1"
+                                Grid.Column="1"
+                                Content="View Gallery"
+                                Style="{StaticResource PanelActionButtonStyle}"
+                                Click="Gallery_Click"
+                                IsEnabled="{Binding HasImage}"
+                                Margin="0,0,0,4" />
+
+                        <Button Grid.Row="2"
+                                Grid.Column="0"
+                                Grid.ColumnSpan="2"
+                                Content="Place Exact Copy"
+                                Style="{StaticResource PanelActionButtonStyle}"
+                                Command="{Binding DuplicateSelectedCutoutCommand}"
+                                ToolTip="Place an exact-size copy of the selected cut-out on the image."
+                                Margin="0,0,0,4" />
+
+                        <StackPanel Grid.Row="3"
+                                    Grid.Column="0"
+                                    Grid.ColumnSpan="2"
+                                    Margin="0,0,0,4"
+                                    Visibility="{Binding HasSingleSelectedCutout, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Rename cut-out"
+                                       Foreground="{DynamicResource MutedBrush}"
+                                       FontSize="11.5"
+                                       Margin="0,0,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0"
+                                         Text="{Binding SelectedCutoutNameDraft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                         IsEnabled="{Binding HasSingleSelectedCutout}"
+                                         Style="{StaticResource PanelTextBoxStyle}"
+                                         ToolTip="Enter the name to show in the list, gallery, workspace, and named exports."
+                                         Margin="0,0,4,0" />
+                                <Button Grid.Column="1"
+                                        Content="Rename"
+                                        Style="{StaticResource PanelActionButtonStyle}"
+                                        Command="{Binding RenameSelectedCutoutCommand}"
+                                        Margin="0" />
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="4"
+                                    Grid.Column="0"
+                                    Grid.ColumnSpan="2"
+                            Orientation="Horizontal">
+                            <Button Content="↑"
+                                    Width="28"
+                                    MinWidth="28"
+                                    Padding="0"
+                                    FontSize="14"
+                                    Style="{StaticResource PanelActionButtonStyle}"
+                                    Command="{Binding MoveUpCommand}"
+                                    ToolTip="Move the selected cut-out earlier in the list and export order."
+                                    AutomationProperties.Name="Move selected cut-out earlier"
+                                    Margin="0,0,4,0" />
+                            <Button Content="↓"
+                                    Width="28"
+                                    MinWidth="28"
+                                    Padding="0"
+                                    FontSize="14"
+                                    Style="{StaticResource PanelActionButtonStyle}"
+                                    Command="{Binding MoveDownCommand}"
+                                    ToolTip="Move the selected cut-out later in the list and export order."
+                                    AutomationProperties.Name="Move selected cut-out later"
+                                    Margin="0" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+
+                <ListBox x:Name="CutoutsList"
+                         ItemsSource="{Binding Project.Cutouts}"
+                         ItemContainerStyle="{StaticResource PanelListBoxItemStyle}"
+                         SelectionMode="Extended"
+                         SelectionChanged="CutoutsList_SelectionChanged"
+                         Padding="0,0,2,0"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <CheckBox Grid.Column="0"
+                                          IsChecked="{Binding IsVisible}"
+                                          ToolTip="Show this cut-out outline on the preview."
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,5,0" />
+
+                                <Border Grid.Column="1"
+                                        Width="34"
+                                        Height="34"
+                                        Margin="0,0,5,0"
+                                        CornerRadius="7"
+                                        Background="{DynamicResource FieldBrush}"
+                                        BorderBrush="{DynamicResource PanelBorderBrush}"
+                                        BorderThickness="1"
+                                        VerticalAlignment="Center">
+                                    <Image Source="{Binding PreviewImage}"
+                                           Stretch="Uniform"
+                                           Margin="3" />
+                                </Border>
+
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}"
+                                               Foreground="{DynamicResource TextBrush}"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,3,0,0"
+                                               Text="{Binding SizeLabel}"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               FontSize="11.5" />
+                                    <TextBlock Margin="0,2,0,0"
+                                               Text="{Binding ConfidenceLabel}"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               FontSize="11"
+                                               Visibility="{Binding HasAutoConfidence, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock Margin="0,2,0,0"
+                                               Text="{Binding Geometry.DisplayMode}"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               FontSize="11" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </TabItem>
+
+        <TabItem Header="SAVED SHAPES"
+                 Style="{StaticResource PanelTabItemStyle}"
+                 ToolTip="Manage exact-size saved outlines.">
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <TextBlock Text="Saved shape library"
+                               Foreground="{DynamicResource TextBrush}"
+                               FontSize="15"
+                               FontWeight="SemiBold" />
+                    <TextBlock Margin="0,2,0,8"
+                               Foreground="{DynamicResource MutedBrush}"
+                               FontSize="11.5"
+                               TextWrapping="Wrap"
+                               Text="Reuse exact-size outlines with Shape Cut." />
+
+                    <Border Padding="6"
+                            CornerRadius="8"
+                            Background="{DynamicResource ListItemBrush}"
+                            BorderBrush="{DynamicResource PanelBorderBrush}"
+                            BorderThickness="1"
+                            Margin="0,0,0,6">
+                        <StackPanel>
+                            <TextBlock Text="Shape source"
+                                       Foreground="{DynamicResource MutedBrush}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Margin="0,3,0,0"
+                                       Text="{Binding ReusableShapeSourceLabel}"
+                                       Foreground="{DynamicResource TextBrush}"
+                                       FontSize="11.5"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Button Content="Save as Reusable Shape"
+                            Style="{StaticResource PanelAccentButtonStyle}"
+                            Command="{Binding SaveSelectedShapeCommand}"
+                            Margin="0,0,0,8"
+                            ToolTip="Save the active outline, or the selected committed cut-out, at its exact size." />
+
+                    <TextBlock Text="{Binding SavedShapesHeader}"
+                               Foreground="{DynamicResource TextBrush}"
+                               FontWeight="SemiBold"
+                               FontSize="11.5"
+                               Margin="0,0,0,5" />
+
+                    <Border Padding="6"
+                            CornerRadius="8"
+                            Background="{DynamicResource FieldBrush}"
+                            BorderBrush="{DynamicResource PanelBorderBrush}"
+                            BorderThickness="1"
+                            Margin="0,0,0,8">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasSavedShapes}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Foreground="{DynamicResource MutedBrush}"
+                                   FontSize="11.5"
+                                   TextWrapping="Wrap"
+                                   Text="No saved shapes yet. Draw or select a cut-out, then save it above." />
+                    </Border>
+
+                    <ListBox ItemsSource="{Binding Project.SavedShapes}"
+                             SelectedItem="{Binding SelectedSavedShape, Mode=TwoWay}"
+                             ItemContainerStyle="{StaticResource PanelListBoxItemStyle}"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ToolTip="Select a saved shape to rename or delete it.">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="{Binding Name}"
+                                                   Foreground="{DynamicResource TextBrush}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Margin="0,3,0,0"
+                                                   Text="Click to manage"
+                                                   Foreground="{DynamicResource MutedBrush}"
+                                                   FontSize="10.5" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1"
+                                               Margin="10,0,0,0"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               FontSize="11"
+                                               VerticalAlignment="Center">
+                                        <TextBlock.Text>
+                                            <MultiBinding StringFormat="{}{0} × {1} px">
+                                                <Binding Path="BBox.W" />
+                                                <Binding Path="BBox.H" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Border Padding="6"
+                            CornerRadius="8"
+                            Background="{DynamicResource PanelBrushAlt}"
+                            BorderBrush="{DynamicResource ControlBorderBrush}"
+                            BorderThickness="1"
+                            Margin="0,0,0,8"
+                            Visibility="{Binding HasSelectedSavedShape, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="Edit selected shape"
+                                       Foreground="{DynamicResource TextBrush}"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Margin="0,2,0,4"
+                                       Text="{Binding SelectedSavedShapeSizeLabel}"
+                                       Foreground="{DynamicResource MutedBrush}"
+                                       FontSize="11" />
+                            <TextBox Text="{Binding SavedShapeNameDraft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource PanelTextBoxStyle}"
+                                     ToolTip="Enter a clear name for this saved shape."
+                                     Margin="0,0,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0"
+                                        Content="Rename"
+                                        Style="{StaticResource PanelAccentButtonStyle}"
+                                        Command="{Binding RenameSavedShapeCommand}"
+                                        ToolTip="Rename the selected reusable shape."
+                                        Margin="0,0,4,0" />
+                                <Button Grid.Column="1"
+                                        Content="Delete"
+                                        Style="{StaticResource PanelActionButtonStyle}"
+                                        Command="{Binding DeleteSelectedSavedShapeCommand}"
+                                        ToolTip="Delete the selected reusable shape."
+                                        Margin="0" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Foreground="{DynamicResource MutedBrush}"
+                               FontSize="11"
+                               TextWrapping="Wrap"
+                               Text="To place one: Shape Cut → My Saved Shapes, then click the image." />
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+    </TabControl>
+</UserControl>

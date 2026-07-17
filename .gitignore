@@ -2,10 +2,11 @@
 **/bin/
 **/obj/
 
-# Local SDK/NuGet caches
-.dotnet/
-.dotnet-cli/
-.nuget/
+# Local SDK/NuGet caches and agent workspaces
+/.agents/
+/.audit*/
+/.dotnet*/
+/.nuget/
 
 # Visual Studio / Rider / VS Code
 .vs/
@@ -38,7 +39,6 @@ Desktop.ini
 # Environment and secrets
 .env
 .env.*
-!.env.example
 
 # Publish artifacts
 publish/

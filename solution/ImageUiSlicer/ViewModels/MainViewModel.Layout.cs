@@ -1,51 +1,36 @@
-using ImageUiSlicer.CanvasEngine;
-
 namespace ImageUiSlicer.ViewModels;
 
 public sealed partial class MainViewModel
 {
-    private const double DefaultLeftPaneWidth = 228;
-    private const double DefaultRightPaneWidth = 258;
-    private const double MinLeftPaneWidth = 190;
-    private const double MaxLeftPaneWidth = 360;
+    private const int CurrentPaneLayoutVersion = 1;
+    private const double DefaultLeftPaneWidth = 220;
+    private const double DefaultRightPaneWidth = 240;
+    private const double MinLeftPaneWidth = 208;
+    private const double MaxLeftPaneWidth = 260;
     private const double MinRightPaneWidth = 220;
-    private const double MaxRightPaneWidth = 420;
+    private const double MaxRightPaneWidth = 280;
 
     private double _leftPaneWidth = DefaultLeftPaneWidth;
     private double _rightPaneWidth = DefaultRightPaneWidth;
     private bool _isPreviewFocusMode;
-    private bool _showCanvasHud = true;
+    private int _precisionMagnifierZoom = 5;
+    private string _cutLineColor = "Orange";
+    private bool _isLightMode;
+    private bool _smoothZoomPreview = true;
+
+    public IReadOnlyList<int> PrecisionMagnifierZoomLevels { get; } = [5, 6, 7, 8, 10];
+    public IReadOnlyList<string> CutLineColorOptions { get; } = ["Orange", "Cyan", "White", "Black", "Lime", "Magenta"];
 
     public double LeftPaneWidth
     {
         get => _leftPaneWidth;
-        set
-        {
-            var normalized = NormalizePaneWidth(value, DefaultLeftPaneWidth, MinLeftPaneWidth, MaxLeftPaneWidth);
-            if (!SetProperty(ref _leftPaneWidth, normalized))
-            {
-                return;
-            }
-
-            _settings.LastLeftPaneWidth = normalized;
-            PersistSettings();
-        }
+        set => UpdatePaneWidths(value, _rightPaneWidth);
     }
 
     public double RightPaneWidth
     {
         get => _rightPaneWidth;
-        set
-        {
-            var normalized = NormalizePaneWidth(value, DefaultRightPaneWidth, MinRightPaneWidth, MaxRightPaneWidth);
-            if (!SetProperty(ref _rightPaneWidth, normalized))
-            {
-                return;
-            }
-
-            _settings.LastRightPaneWidth = normalized;
-            PersistSettings();
-        }
+        set => UpdatePaneWidths(_leftPaneWidth, value);
     }
 
     public bool IsPreviewFocusMode
@@ -61,43 +46,103 @@ public sealed partial class MainViewModel
             _settings.LastPreviewFocusMode = value;
             PersistSettings();
             RaisePropertyChanged(nameof(PreviewFocusButtonLabel));
-            RaisePropertyChanged(nameof(PreviewPrimaryStats));
         }
     }
 
-    public bool ShowCanvasHud
+    public int PrecisionMagnifierZoom
     {
-        get => _showCanvasHud;
+        get => _precisionMagnifierZoom;
         set
         {
-            if (!SetProperty(ref _showCanvasHud, value))
+            var normalized = PrecisionMagnifierZoomLevels.Contains(value) ? value : 5;
+            if (!SetProperty(ref _precisionMagnifierZoom, normalized))
             {
                 return;
             }
 
-            _settings.LastShowCanvasHud = value;
+            _settings.LastPrecisionMagnifierZoom = normalized;
+            PersistSettings();
+        }
+    }
+
+    public string CutLineColor
+    {
+        get => _cutLineColor;
+        set
+        {
+            var normalized = CutLineColorOptions.Contains(value, StringComparer.OrdinalIgnoreCase)
+                ? CutLineColorOptions.First(option => option.Equals(value, StringComparison.OrdinalIgnoreCase))
+                : "Orange";
+            if (!SetProperty(ref _cutLineColor, normalized))
+            {
+                return;
+            }
+
+            _settings.LastCutLineColor = normalized;
+            PersistSettings();
+        }
+    }
+
+    public bool IsLightMode
+    {
+        get => _isLightMode;
+        set
+        {
+            if (!SetProperty(ref _isLightMode, value))
+            {
+                return;
+            }
+
+            _settings.LastLightMode = value;
+            PersistSettings();
+        }
+    }
+
+    public bool SmoothZoomPreview
+    {
+        get => _smoothZoomPreview;
+        set
+        {
+            if (!SetProperty(ref _smoothZoomPreview, value))
+            {
+                return;
+            }
+
+            _settings.LastSmoothZoomPreview = value;
             PersistSettings();
         }
     }
 
     public string PreviewFocusButtonLabel => IsPreviewFocusMode ? "Restore Panes" : "Focus Preview";
 
-    public string PreviewPrimaryStats => HasImage
-        ? $"Source {Project.SourceImage.PixelWidth} x {Project.SourceImage.PixelHeight}  •  {Project.Cutouts.Count} cutout(s)  •  Tool {GetToolLabel(ActiveTool)}  •  {ZoomText}"
-        : "Load an image to start cutting.";
-
-    public string PreviewSecondaryStats => HasActiveSelection
-        ? $"Selection {ActiveSelection.SizeLabel}  •  {ActiveSelectionPointCount} pts  •  {ActiveSelectionMode}"
-        : PrimarySelectedCutout is not null
-            ? $"{PrimarySelectedCutout.Name}  •  {PrimarySelectedCutout.SizeLabel}  •  {PrimarySelectedCutout.ConfidenceLabel}"
-            : StatusText;
-
     private void InitializeLayoutPreferences()
     {
-        _leftPaneWidth = NormalizePaneWidth(_settings.LastLeftPaneWidth, DefaultLeftPaneWidth, MinLeftPaneWidth, MaxLeftPaneWidth);
-        _rightPaneWidth = NormalizePaneWidth(_settings.LastRightPaneWidth, DefaultRightPaneWidth, MinRightPaneWidth, MaxRightPaneWidth);
+        var resetLegacyLayout = _settings.PaneLayoutVersion < CurrentPaneLayoutVersion;
+        var requestedLeftWidth = resetLegacyLayout ? DefaultLeftPaneWidth : _settings.LastLeftPaneWidth;
+        var requestedRightWidth = resetLegacyLayout ? DefaultRightPaneWidth : _settings.LastRightPaneWidth;
+        _leftPaneWidth = NormalizePaneWidth(requestedLeftWidth, DefaultLeftPaneWidth, MinLeftPaneWidth, MaxLeftPaneWidth);
+        _rightPaneWidth = NormalizePaneWidth(requestedRightWidth, DefaultRightPaneWidth, MinRightPaneWidth, MaxRightPaneWidth);
+
+        var layoutSettingsChanged = resetLegacyLayout ||
+                                    _settings.LastLeftPaneWidth != _leftPaneWidth ||
+                                    _settings.LastRightPaneWidth != _rightPaneWidth;
+        _settings.LastLeftPaneWidth = _leftPaneWidth;
+        _settings.LastRightPaneWidth = _rightPaneWidth;
+        _settings.PaneLayoutVersion = CurrentPaneLayoutVersion;
+        if (layoutSettingsChanged)
+        {
+            PersistSettings();
+        }
+
         _isPreviewFocusMode = _settings.LastPreviewFocusMode;
-        _showCanvasHud = _settings.LastShowCanvasHud;
+        _precisionMagnifierZoom = PrecisionMagnifierZoomLevels.Contains(_settings.LastPrecisionMagnifierZoom)
+            ? _settings.LastPrecisionMagnifierZoom
+            : 5;
+        _cutLineColor = CutLineColorOptions.Contains(_settings.LastCutLineColor, StringComparer.OrdinalIgnoreCase)
+            ? CutLineColorOptions.First(option => option.Equals(_settings.LastCutLineColor, StringComparison.OrdinalIgnoreCase))
+            : "Orange";
+        _isLightMode = _settings.LastLightMode;
+        _smoothZoomPreview = _settings.LastSmoothZoomPreview;
     }
 
     public void SetPreviewFocusMode(bool isEnabled)
@@ -112,15 +157,23 @@ public sealed partial class MainViewModel
             return;
         }
 
-        LeftPaneWidth = leftWidth;
-        RightPaneWidth = rightWidth;
+        UpdatePaneWidths(leftWidth, rightWidth);
     }
 
-    private void RefreshPreviewStats()
+    private void UpdatePaneWidths(double leftWidth, double rightWidth)
     {
-        RaisePropertyChanged(nameof(PreviewPrimaryStats));
-        RaisePropertyChanged(nameof(PreviewSecondaryStats));
-        RaisePropertyChanged(nameof(PreviewFocusButtonLabel));
+        var normalizedLeft = NormalizePaneWidth(leftWidth, DefaultLeftPaneWidth, MinLeftPaneWidth, MaxLeftPaneWidth);
+        var normalizedRight = NormalizePaneWidth(rightWidth, DefaultRightPaneWidth, MinRightPaneWidth, MaxRightPaneWidth);
+        var leftChanged = SetProperty(ref _leftPaneWidth, normalizedLeft, nameof(LeftPaneWidth));
+        var rightChanged = SetProperty(ref _rightPaneWidth, normalizedRight, nameof(RightPaneWidth));
+        if (!leftChanged && !rightChanged)
+        {
+            return;
+        }
+
+        _settings.LastLeftPaneWidth = normalizedLeft;
+        _settings.LastRightPaneWidth = normalizedRight;
+        PersistSettings();
     }
 
     private static double NormalizePaneWidth(double value, double fallback, double min, double max)
@@ -128,17 +181,4 @@ public sealed partial class MainViewModel
         return double.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
     }
 
-    private static string GetToolLabel(CanvasTool tool)
-    {
-        return tool switch
-        {
-            CanvasTool.Select => "Select",
-            CanvasTool.Lasso => "Lasso",
-            CanvasTool.Polygon => "Polygon",
-            CanvasTool.Shape => "Shapes",
-            CanvasTool.BrushAdd => "Brush +",
-            CanvasTool.BrushErase => "Brush -",
-            _ => "Select",
-        };
-    }
 }

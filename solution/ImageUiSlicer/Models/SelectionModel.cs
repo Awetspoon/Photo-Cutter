@@ -35,5 +35,5 @@ public sealed class SelectionModel : ObservableObject
 
     public string BoundsLabel => $"X {BBox.X}, Y {BBox.Y}, W {BBox.W}, H {BBox.H}";
 
-    public string SizeLabel => $"{BBox.W} x {BBox.H}";
+    public string SizeLabel => $"{BBox.W} × {BBox.H}";
 }
