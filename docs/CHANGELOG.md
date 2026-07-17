@@ -15,7 +15,7 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 - Added a product-intent behaviour contract and structural regression gates so internal reorganisation cannot silently change exact-size shapes, source-pixel geometry, commit, preview, or export behaviour
 
 ### Changed
-- Release pipeline now tests the complete solution before publishing `PhotoCutter.exe` and its SHA-256 checksum
+- Release pipeline now tests the complete solution before publishing the single `PhotoCutter.exe` download
 - Repository structure cleaned for a public app-facing layout
 - Cutout geometry validation, fractional bounds, export size limits, and Windows filename handling are hardened
 - Malformed project geometry, names, and duplicate IDs are repaired during load

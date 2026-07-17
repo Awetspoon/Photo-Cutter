@@ -40,7 +40,7 @@ The labels are deliberately plain English. **Draw Around** is the freehand tool,
 - Input: PNG, JPG/JPEG, BMP, GIF, and WEBP.
 - Output: transparent PNG files at the intended source-image geometry.
 
-Download the latest release, place `PhotoCutter.exe` wherever you prefer, and open it. The app is currently unsigned, so Windows SmartScreen may ask you to confirm the first launch. Use the SHA-256 file supplied with each release if you want to verify the download.
+Download the latest release, place `PhotoCutter.exe` wherever you prefer, and open it. The app is currently unsigned, so Windows SmartScreen may ask you to confirm the first launch.
 
 ## Privacy
 
