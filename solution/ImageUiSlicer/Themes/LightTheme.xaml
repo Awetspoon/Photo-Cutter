@@ -1,0 +1,41 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#E8EEF2" />
+    <SolidColorBrush x:Key="PanelBrush" Color="#F7FAFC" />
+    <SolidColorBrush x:Key="PanelBrushAlt" Color="#EDF3F6" />
+    <SolidColorBrush x:Key="PanelBorderBrush" Color="#BAC9D1" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#A94412" />
+    <SolidColorBrush x:Key="AccentBrushAlt" Color="#0B756D" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#526873" />
+    <SolidColorBrush x:Key="TextBrush" Color="#17242B" />
+    <SolidColorBrush x:Key="ControlBrush" Color="#E3EBEF" />
+    <SolidColorBrush x:Key="ControlHoverBrush" Color="#D4E1E7" />
+    <SolidColorBrush x:Key="ControlPressedBrush" Color="#C6D5DC" />
+    <SolidColorBrush x:Key="ControlBorderBrush" Color="#9DB1BC" />
+    <SolidColorBrush x:Key="FieldBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ListItemBrush" Color="#F1F6F8" />
+    <SolidColorBrush x:Key="SelectedItemBrush" Color="#FFF0E7" />
+    <SolidColorBrush x:Key="ScrollTrackBrush" Color="#DFE8EC" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#7895A3" />
+    <SolidColorBrush x:Key="SplitterBrush" Color="#9CB1BB" />
+    <SolidColorBrush x:Key="OverlayBrush" Color="#D9FFFFFF" />
+
+    <Color x:Key="HeaderStartColor">#D9E7EC</Color>
+    <Color x:Key="HeaderMiddleColor">#F7FAFC</Color>
+    <Color x:Key="HeaderEndColor">#F3D7C8</Color>
+
+    <SolidColorBrush x:Key="GalleryBackgroundBrush" Color="#E8EEF2" />
+    <SolidColorBrush x:Key="GalleryPanelBrush" Color="#F7FAFC" />
+    <SolidColorBrush x:Key="GalleryCardBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="GalleryFieldBrush" Color="#EDF3F6" />
+    <SolidColorBrush x:Key="GalleryBadgeBrush" Color="#DCE7EC" />
+    <SolidColorBrush x:Key="GalleryBorderBrush" Color="#BAC9D1" />
+    <SolidColorBrush x:Key="GalleryTextBrush" Color="#17242B" />
+    <SolidColorBrush x:Key="GalleryMutedBrush" Color="#526873" />
+
+    <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey}" Color="#17242B" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#FF975A" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#10171C" />
+</ResourceDictionary>

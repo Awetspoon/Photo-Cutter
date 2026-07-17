@@ -20,7 +20,10 @@ jobs:
           dotnet-version: 8.0.x
 
       - name: Restore
-        run: dotnet restore .\\solution\\ImageUiSlicer\\ImageUiSlicer.csproj
+        run: dotnet restore .\\solution\\ImageUiSlicer.sln
 
       - name: Build (Release)
-        run: dotnet build .\\solution\\ImageUiSlicer\\ImageUiSlicer.csproj -c Release --no-restore
+        run: dotnet build .\\solution\\ImageUiSlicer.sln -c Release --no-restore
+
+      - name: Test runtime workflows
+        run: dotnet run --project .\\solution\\ImageUiSlicer.Tests\\ImageUiSlicer.Tests.csproj -c Release --no-build

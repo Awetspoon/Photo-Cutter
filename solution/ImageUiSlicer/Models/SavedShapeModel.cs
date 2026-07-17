@@ -8,7 +8,6 @@ public sealed class SavedShapeModel : ObservableObject
     private string _name = "Custom Shape";
     private PathGeometryModel _geometry = new();
     private BBox _bbox = new(0, 0, 0, 0);
-    private bool _allowGrow;
 
     public string Id
     {
@@ -34,12 +33,6 @@ public sealed class SavedShapeModel : ObservableObject
         set => SetProperty(ref _bbox, value);
     }
 
-    public bool AllowGrow
-    {
-        get => _allowGrow;
-        set => SetProperty(ref _allowGrow, value);
-    }
-
     public override string ToString() => Name;
 
     public SavedShapeModel DeepClone()
@@ -50,9 +43,6 @@ public sealed class SavedShapeModel : ObservableObject
             Name = Name,
             Geometry = Geometry.DeepClone(),
             BBox = BBox,
-            AllowGrow = AllowGrow,
         };
     }
 }
-
-
