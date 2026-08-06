@@ -35,6 +35,7 @@ coverage/
 .DS_Store
 Thumbs.db
 Desktop.ini
+/NUL
 
 # Environment and secrets
 .env
