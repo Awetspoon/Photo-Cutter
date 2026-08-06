@@ -13,8 +13,7 @@ public sealed partial class CanvasController
 
         if (_viewModel?.ActiveTool != CanvasTool.Lasso)
         {
-            _freehandPoints.Clear();
-            _isFreehandDrawing = false;
+            CancelFreehandGesture();
         }
 
         if (_viewModel?.ActiveTool != CanvasTool.Shape)
@@ -50,6 +49,13 @@ public sealed partial class CanvasController
                 return true;
             }
 
+            if (_isFreehandDrawing)
+            {
+                CancelFreehandGesture();
+                _viewModel.StatusText = "Draw Around line cleared.";
+                return true;
+            }
+
             if (_polygonPoints.Count > 0)
             {
                 return UndoPendingPolygonPoint();
@@ -77,14 +83,14 @@ public sealed partial class CanvasController
 
         if (key == Key.Add || key == Key.OemPlus)
         {
-            ZoomAtViewportCenter(1.15f);
+            ZoomAtViewportCenter(ViewportOptions.ZoomStep);
             _viewModel.StatusText = "Zoom changed for tracing only. Export resolution stays original.";
             return true;
         }
 
         if (key == Key.Subtract || key == Key.OemMinus)
         {
-            ZoomAtViewportCenter(1f / 1.15f);
+            ZoomAtViewportCenter(1f / ViewportOptions.ZoomStep);
             _viewModel.StatusText = "Zoom changed for tracing only. Export resolution stays original.";
             return true;
         }

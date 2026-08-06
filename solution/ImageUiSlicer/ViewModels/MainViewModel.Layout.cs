@@ -1,3 +1,6 @@
+using ImageUiSlicer.CanvasEngine;
+using ImageUiSlicer.Models;
+
 namespace ImageUiSlicer.ViewModels;
 
 public sealed partial class MainViewModel
@@ -17,9 +20,43 @@ public sealed partial class MainViewModel
     private string _cutLineColor = "Orange";
     private bool _isLightMode;
     private bool _smoothZoomPreview = true;
+    private FreehandResponse _freehandResponse = FreehandResponse.Balanced;
+    private FreehandSmoothing _freehandSmoothing = FreehandSmoothing.Medium;
 
-    public IReadOnlyList<int> PrecisionMagnifierZoomLevels { get; } = [5, 6, 7, 8, 10];
+    public IReadOnlyList<int> PrecisionMagnifierZoomLevels { get; } = ViewportOptions.MagnifierZoomLevels;
     public IReadOnlyList<string> CutLineColorOptions { get; } = ["Orange", "Cyan", "White", "Black", "Lime", "Magenta"];
+    public IReadOnlyList<FreehandResponse> FreehandResponseOptions { get; } = Enum.GetValues<FreehandResponse>();
+    public IReadOnlyList<FreehandSmoothing> FreehandSmoothingOptions { get; } = Enum.GetValues<FreehandSmoothing>();
+
+    public FreehandResponse FreehandResponse
+    {
+        get => _freehandResponse;
+        set
+        {
+            if (!SetProperty(ref _freehandResponse, value))
+            {
+                return;
+            }
+
+            _settings.LastFreehandResponse = value.ToString();
+            PersistSettings();
+        }
+    }
+
+    public FreehandSmoothing FreehandSmoothing
+    {
+        get => _freehandSmoothing;
+        set
+        {
+            if (!SetProperty(ref _freehandSmoothing, value))
+            {
+                return;
+            }
+
+            _settings.LastFreehandSmoothing = value.ToString();
+            PersistSettings();
+        }
+    }
 
     public double LeftPaneWidth
     {
@@ -143,6 +180,12 @@ public sealed partial class MainViewModel
             : "Orange";
         _isLightMode = _settings.LastLightMode;
         _smoothZoomPreview = _settings.LastSmoothZoomPreview;
+        _freehandResponse = Enum.TryParse<FreehandResponse>(_settings.LastFreehandResponse, true, out var response)
+            ? response
+            : FreehandResponse.Balanced;
+        _freehandSmoothing = Enum.TryParse<FreehandSmoothing>(_settings.LastFreehandSmoothing, true, out var smoothing)
+            ? smoothing
+            : FreehandSmoothing.Medium;
     }
 
     public void SetPreviewFocusMode(bool isEnabled)

@@ -139,7 +139,11 @@ public sealed class CutoutRenderService
         using var canvas = new SKCanvas(before);
         canvas.Clear(SKColors.Transparent);
         using var paint = new SKPaint { FilterQuality = SKFilterQuality.Medium, IsAntialias = true };
-        canvas.DrawBitmap(sourceBitmap, cropRect, new SKRectI(0, 0, targetWidth, targetHeight), paint);
+        canvas.Scale(
+            targetWidth / (float)Math.Max(1, cropRect.Width),
+            targetHeight / (float)Math.Max(1, cropRect.Height));
+        canvas.Translate(-cropRect.Left, -cropRect.Top);
+        canvas.DrawBitmap(sourceBitmap, 0, 0, paint);
         canvas.Flush();
         return before;
     }
@@ -264,7 +268,14 @@ public sealed class CutoutRenderService
             return false;
         }
 
-        cropRect = new SKRectI(crop.X, crop.Y, crop.X + crop.W, crop.Y + crop.H);
+        var right = (long)crop.X + crop.W;
+        var bottom = (long)crop.Y + crop.H;
+        if (right > int.MaxValue || bottom > int.MaxValue)
+        {
+            return false;
+        }
+
+        cropRect = new SKRectI(crop.X, crop.Y, (int)right, (int)bottom);
         return true;
     }
 

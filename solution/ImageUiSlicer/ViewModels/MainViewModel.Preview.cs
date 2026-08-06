@@ -7,7 +7,7 @@ namespace ImageUiSlicer.ViewModels;
 
 public sealed partial class MainViewModel
 {
-    private readonly CutoutPreviewFactory _cutoutPreviewFactory = new();
+    private readonly ICutoutPreviewFactory _cutoutPreviewFactory;
 
     private bool _splitPreviewEnabled = false;
     private double _splitPreviewRatio = 0.5;

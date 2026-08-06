@@ -11,7 +11,7 @@ public sealed partial class CanvasController
     public void Attach(ICanvasEditorContext? viewModel)
     {
         _viewModel = viewModel;
-        _freehandPoints.Clear();
+        CancelFreehandGesture();
         _polygonPoints.Clear();
         _isShapeDrawing = false;
         _hasHoverImagePoint = false;

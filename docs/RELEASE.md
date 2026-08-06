@@ -8,8 +8,8 @@ This repository publishes Photo Cutter through GitHub Releases.
 2. Create an annotated semantic version tag and push only that tag:
 
    ```powershell
-   git tag -a v1.2.0 -m "Photo Cutter v1.2.0"
-   git push origin v1.2.0
+   git tag -a v1.3.0 -m "Photo Cutter v1.3.0"
+   git push origin v1.3.0
    ```
 
 3. GitHub Actions workflow `Release Windows App` will:

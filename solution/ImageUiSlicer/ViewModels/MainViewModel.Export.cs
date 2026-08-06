@@ -6,36 +6,58 @@ namespace ImageUiSlicer.ViewModels;
 
 public sealed partial class MainViewModel
 {
-    private readonly ExportBatchCoordinator _exportBatchCoordinator = new();
+    private readonly IExportBatchCoordinator _exportBatchCoordinator;
 
-    public RelayCommand ExportAllCommand { get; }
+    public AsyncRelayCommand ExportAllCommand { get; }
 
-    public RelayCommand ExportSelectedCommand { get; }
+    public AsyncRelayCommand ExportSelectedCommand { get; }
 
-    private void ExportAll()
-    {
-        ExportCutouts(selectedCutouts: null);
-    }
-
-    private void ExportSelected()
-    {
-        ExportCutouts(SelectedCutouts);
-    }
-
-    private void ExportCutouts(IReadOnlyCollection<CutoutModel>? selectedCutouts)
+    private async Task ExportCutoutsAsync(
+        IReadOnlyCollection<CutoutModel>? selectedCutouts,
+        CancellationToken cancellationToken)
     {
         if (SourceBitmap is null)
         {
             return;
         }
 
-        var result = _exportBatchCoordinator.Export(
-            SourceBitmap,
-            Project.Cutouts,
-            selectedCutouts,
-            ExportFolder,
-            ExportNamingMode,
-            ExportPrefix);
-        StatusText = result.Summary;
+        if (!TryBeginOperation("Preparing PNG export…", cancellationToken, out var operationToken))
+        {
+            return;
+        }
+
+        var orderedCutouts = Project.Cutouts.Select(cutout => cutout.DeepClone()).ToList();
+        var selectedIds = selectedCutouts?.Select(cutout => cutout.Id).ToHashSet(StringComparer.Ordinal);
+        var selectedClones = selectedIds is null
+            ? null
+            : orderedCutouts.Where(cutout => selectedIds.Contains(cutout.Id)).ToList();
+        var sourceBitmap = SourceBitmap;
+        var progress = new Progress<ExportProgress>(value => UpdateOperationStatus(value.Message));
+
+        try
+        {
+            var result = await _exportBatchCoordinator.ExportAsync(
+                sourceBitmap,
+                orderedCutouts,
+                selectedClones,
+                ExportFolder,
+                ExportNamingMode,
+                ExportPrefix,
+                progress,
+                operationToken);
+            StatusText = result.Summary;
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Export cancelled. Any PNG files already completed were kept.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Export failed: {ex.Message}";
+        }
+        finally
+        {
+            CompleteOperation();
+        }
     }
 }

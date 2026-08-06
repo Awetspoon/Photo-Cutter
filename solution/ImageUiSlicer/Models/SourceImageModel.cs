@@ -7,6 +7,8 @@ public sealed class SourceImageModel : ObservableObject
     private string _path = string.Empty;
     private int _pixelWidth;
     private int _pixelHeight;
+    private long _fileSizeBytes;
+    private string _contentSha256 = string.Empty;
 
     public string Path
     {
@@ -24,5 +26,17 @@ public sealed class SourceImageModel : ObservableObject
     {
         get => _pixelHeight;
         set => SetProperty(ref _pixelHeight, value);
+    }
+
+    public long FileSizeBytes
+    {
+        get => _fileSizeBytes;
+        set => SetProperty(ref _fileSizeBytes, value);
+    }
+
+    public string ContentSha256
+    {
+        get => _contentSha256;
+        set => SetProperty(ref _contentSha256, value);
     }
 }

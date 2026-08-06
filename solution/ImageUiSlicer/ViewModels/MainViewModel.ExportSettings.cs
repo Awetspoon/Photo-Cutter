@@ -30,7 +30,8 @@ public sealed partial class MainViewModel
         get => _exportNamingMode;
         set
         {
-            if (string.Equals(_exportNamingMode, value, StringComparison.Ordinal))
+            var normalized = ExportOptionsPolicy.NormalizeNamingMode(value);
+            if (string.Equals(_exportNamingMode, normalized, StringComparison.Ordinal))
             {
                 return;
             }
@@ -40,10 +41,11 @@ public sealed partial class MainViewModel
                 PushUndoSnapshot();
             }
 
-            _exportNamingMode = value;
+            _exportNamingMode = normalized;
             RaisePropertyChanged();
             SetExportPresetToCustom();
-            _settings.LastExportNamingMode = value;
+            SyncProjectExportSettings();
+            _settings.LastExportNamingMode = normalized;
             PersistSettings();
             if (HasImage)
             {
@@ -57,7 +59,8 @@ public sealed partial class MainViewModel
         get => _exportPrefix;
         set
         {
-            if (string.Equals(_exportPrefix, value, StringComparison.Ordinal))
+            var normalized = ExportOptionsPolicy.NormalizeFilePrefix(value);
+            if (string.Equals(_exportPrefix, normalized, StringComparison.Ordinal))
             {
                 return;
             }
@@ -67,10 +70,11 @@ public sealed partial class MainViewModel
                 PushUndoSnapshot();
             }
 
-            _exportPrefix = value;
+            _exportPrefix = normalized;
             RaisePropertyChanged();
             SetExportPresetToCustom();
-            _settings.LastExportPrefix = value;
+            SyncProjectExportSettings();
+            _settings.LastExportPrefix = normalized;
             PersistSettings();
             if (HasImage)
             {

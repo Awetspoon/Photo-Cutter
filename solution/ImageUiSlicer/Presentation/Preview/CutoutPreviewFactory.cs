@@ -7,9 +7,9 @@ using SkiaSharp;
 
 namespace ImageUiSlicer.Presentation.Preview;
 
-public sealed class CutoutPreviewFactory
+public sealed class CutoutPreviewFactory : ICutoutPreviewFactory
 {
-    private const int ThumbnailLongestEdge = 384;
+    private const int ThumbnailLongestEdge = 128;
 
     private readonly CutoutRenderService _cutoutRenderService = new();
 
@@ -20,22 +20,49 @@ public sealed class CutoutPreviewFactory
             return null;
         }
 
-        var previewCutout = cutout.DeepClone();
-        previewCutout.Export.Scale = 1;
-        previewCutout.Export.TargetPixelSize = ThumbnailLongestEdge;
-        using var rendered = _cutoutRenderService.RenderCutoutBitmap(sourceBitmap, previewCutout);
-        return ToBitmapSource(rendered);
+        try
+        {
+            var previewCutout = cutout.DeepClone();
+            previewCutout.Export.Scale = 1;
+            previewCutout.Export.Padding = ExportOptionsPolicy.NormalizePadding(previewCutout.Export.Padding);
+            if (!GeometryHelper.TryGetImageCrop(
+                    previewCutout.Geometry,
+                    sourceBitmap.Width,
+                    sourceBitmap.Height,
+                    previewCutout.Export.Padding,
+                    out var crop))
+            {
+                return null;
+            }
+
+            previewCutout.Export.TargetPixelSize = Math.Min(
+                ThumbnailLongestEdge,
+                Math.Max(crop.W, crop.H));
+            using var rendered = _cutoutRenderService.RenderCutoutBitmap(sourceBitmap, previewCutout);
+            return ToBitmapSource(rendered);
+        }
+        catch (Exception ex) when (IsRecoverablePreviewFailure(ex))
+        {
+            return null;
+        }
     }
 
     public BitmapSource? BuildInspectorPreview(SKBitmap sourceBitmap, CutoutModel cutout, bool splitPreview, double splitRatio)
     {
-        using var preview = _cutoutRenderService.RenderInspectorPreviewBitmap(sourceBitmap, cutout, splitPreview, splitRatio);
-        if (preview is null)
+        try
+        {
+            using var preview = _cutoutRenderService.RenderInspectorPreviewBitmap(sourceBitmap, cutout, splitPreview, splitRatio);
+            if (preview is null)
+            {
+                return null;
+            }
+
+            return ToBitmapSource(preview);
+        }
+        catch (Exception ex) when (IsRecoverablePreviewFailure(ex))
         {
             return null;
         }
-
-        return ToBitmapSource(preview);
     }
 
     public IReadOnlyList<CutoutPreviewItem> BuildItems(SKBitmap sourceBitmap, IEnumerable<CutoutModel> cutouts)
@@ -76,5 +103,10 @@ public sealed class CutoutPreviewFactory
         preview.EndInit();
         preview.Freeze();
         return preview;
+    }
+
+    private static bool IsRecoverablePreviewFailure(Exception exception)
+    {
+        return exception is InvalidOperationException or ArgumentException or OverflowException;
     }
 }

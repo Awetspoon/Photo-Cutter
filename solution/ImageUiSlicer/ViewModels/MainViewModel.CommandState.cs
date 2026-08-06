@@ -6,6 +6,7 @@ public sealed partial class MainViewModel
     {
         ExportAllCommand.RaiseCanExecuteChanged();
         ExportSelectedCommand.RaiseCanExecuteChanged();
+        CancelOperationCommand.RaiseCanExecuteChanged();
         CommitSelectionCommand.RaiseCanExecuteChanged();
         ClearSelectionCommand.RaiseCanExecuteChanged();
         DeleteSelectedCommand.RaiseCanExecuteChanged();
@@ -30,6 +31,7 @@ public sealed partial class MainViewModel
         RaisePropertyChanged(nameof(HasSelectedSavedShape));
         RaisePropertyChanged(nameof(HasSavedShapes));
         RaisePropertyChanged(nameof(SavedShapesHeader));
+        RaisePropertyChanged(nameof(CanCommitOrFinalizeSelection));
         RefreshSelectedCutoutInspectorPreview();
         RefreshCommands();
     }

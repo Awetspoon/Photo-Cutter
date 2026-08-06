@@ -17,8 +17,15 @@ public partial class MainWindow : Window
     private bool _polygonEscapeHoldTriggered;
 
     public MainWindow()
+        : this(new MainViewModel())
     {
+    }
+
+    public MainWindow(MainViewModel viewModel)
+    {
+        ArgumentNullException.ThrowIfNull(viewModel);
         InitializeComponent();
+        DataContext = viewModel;
         PreviewKeyDown += MainWindow_PreviewKeyDown;
         PreviewKeyUp += MainWindow_PreviewKeyUp;
         DataContextChanged += MainWindow_DataContextChanged;
@@ -26,7 +33,7 @@ public partial class MainWindow : Window
         Deactivated += MainWindow_Deactivated;
         _polygonEscapeHoldTimer.Interval = TimeSpan.FromMilliseconds(PolygonEscapeClearHoldMilliseconds);
         _polygonEscapeHoldTimer.Tick += PolygonEscapeHoldTimer_Tick;
-        HookViewModel(null, DataContext as MainViewModel);
+        HookViewModel(null, viewModel);
     }
 
     private MainViewModel VM => (MainViewModel)DataContext;

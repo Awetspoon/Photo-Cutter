@@ -94,6 +94,10 @@ Models hold workspace and editing data: source metadata, geometry, selections,
 cut-outs, saved shapes, export settings, and application settings. Persistent
 geometry remains independent of zoom and screen size.
 
+`ProjectExportSettingsModel` keeps the preset, naming mode, and filename prefix
+with each workspace. The export destination remains a local user preference and
+is deliberately not written into portable workspace files.
+
 Compatibility fields may remain even when they are no longer shown. Removing a
 field from the interface is not permission to remove it from saved workspace
 data.
@@ -116,6 +120,7 @@ data.
 | `MainViewModel.ShapeTool.cs` | Combined built-in and saved-shape selector |
 | `MainViewModel.BrushRefinement.cs` | Edge-refinement stroke state and results |
 | `MainViewModel.Export.cs` | Export workflow invocation |
+| `MainViewModel.OperationState.cs` | Long-running operation state, progress text, and cancellation |
 | `MainViewModel.ExportSettings.cs` | Destination, naming, scale, and outline choices |
 | `MainViewModel.ExportPresets.cs` | Preset application and reconciliation |
 | `MainViewModel.Preview.cs` | Inspector and gallery preview refresh |
@@ -132,8 +137,12 @@ while only user-saved shapes expose deletion.
 ### `Workflows/Exporting`
 
 `ExportBatchCoordinator` owns ordered batch execution, selected-only filtering,
-invalid-item skipping, safe numbering, and the final result summary. It calls
-`ExportService` for each valid item.
+invalid-item skipping, safe numbering, cancellation, progress reporting, and
+the final result summary. It calls `ExportService` for each valid item.
+
+`IExportBatchCoordinator`, `ExportBatchResult`, and `ExportProgress` keep the
+view model independent from the concrete execution class and separate workflow
+input/output state from implementation.
 
 Export presets and editable settings remain in focused view-model partials; the
 coordinator is the extracted execution boundary, not a claim that the whole
@@ -152,6 +161,10 @@ Services own reusable processing and persistence rather than WPF layout:
 - `ProjectService` validates, repairs, loads, and saves workspace JSON.
 - `SettingsService` stores local preferences.
 - `AtomicFile` provides replace-safe settings and workspace writes.
+
+`Services/Contracts` contains the injected settings, project, and image service
+boundaries. `Core/Images/ImageFormatCatalog` is the single source of truth for
+the formats accepted by the file picker and decoder.
 
 ### `Presentation/Preview`
 

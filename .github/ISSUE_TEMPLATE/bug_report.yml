@@ -29,7 +29,7 @@ body:
     attributes:
       label: App version
       description: Release version or commit hash.
-      placeholder: v1.2.0
+      placeholder: v1.3.0
   - type: dropdown
     id: os
     attributes:

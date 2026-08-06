@@ -6,6 +6,36 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-08-06
+
+### Added
+- Added remembered Precise, Balanced, and Direct freehand response choices plus Low, Medium, and High line smoothing, with **Shift** as a temporary precision override.
+- Added cancellable background PNG export with visible per-cut-out progress while retaining files that completed before cancellation.
+- Added source-image SHA-256 fingerprints to workspaces so a same-size but different replacement picture can be detected.
+- Added a central supported-image-format catalogue and clear guidance for unsupported files.
+- Stored each workspace's export preset, naming mode, and filename prefix with the workspace instead of borrowing them from the last-opened project.
+
+### Improved
+- Made freehand point spacing consistent at every zoom level and kept the live pointer endpoint visible in both the canvas and precision magnifier.
+- Added explicit service and workflow contracts for settings, projects, images, previews, and export coordination, allowing the editor to be tested without writing user settings.
+- Split asynchronous command state, export results, progress, and operation state into focused files.
+- Expanded regression coverage for high-resolution edges, image identity, workspace repair limits, cancellation, dependency boundaries, and thread-safe image/workspace transfer.
+- Pinned CI and release workflow actions to reviewed commit revisions.
+
+### Fixed
+- Rejected committed outlines that do not overlap the source image and preserved transparent export padding for cut-outs touching image edges.
+- Cancelled interrupted Draw Around gestures cleanly instead of committing partial geometry.
+- Restored project path and timestamp state when a workspace save fails.
+- Added a geometry-point budget to undo history and aggregate limits to workspace loading to prevent avoidable memory exhaustion.
+- Bounded loaded cut-out preview memory, stopped tiny previews being enlarged, and repaired unsafe workspace padding without aborting the open operation.
+- Kept image and workspace opening on WPF's owning interface thread after a background-loading experiment caused cross-thread access errors.
+- Prevented dropped files from replacing the source image during export, and made cancellation interrupt the in-progress PNG write while cleaning its temporary file.
+- Enforced the same 500 cut-out safety limit in the editor, workspace save path, and workspace loader so an over-limit workspace cannot be created accidentally.
+- Removed the duplicate-looking visible **100%** toolbar button; native one-pixel viewing remains available with **Ctrl+1**.
+
+### Documentation
+- Refreshed the README, architecture notes, release guide, release notes, and application screenshot for the current interface.
+
 ## [1.2.0] - 2026-07-17
 
 ### Added

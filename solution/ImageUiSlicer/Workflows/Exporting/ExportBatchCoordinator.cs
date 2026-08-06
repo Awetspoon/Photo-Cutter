@@ -5,30 +5,7 @@ using SkiaSharp;
 
 namespace ImageUiSlicer.Workflows.Exporting;
 
-public sealed record ExportBatchResult(
-    int ExportedCount,
-    IReadOnlyList<string> Failures,
-    bool SelectedOnly)
-{
-    public string Summary
-    {
-        get
-        {
-            var scope = SelectedOnly ? " selected" : string.Empty;
-            if (Failures.Count == 0)
-            {
-                return $"Exported {ExportedCount}{scope} cut-out(s).";
-            }
-
-            var shownFailures = string.Join("; ", Failures.Take(3));
-            var remaining = Failures.Count - Math.Min(3, Failures.Count);
-            var remainingLabel = remaining > 0 ? $"; and {remaining} more" : string.Empty;
-            return $"Exported {ExportedCount}{scope} cut-out(s). Skipped {Failures.Count}: {shownFailures}{remainingLabel}.";
-        }
-    }
-}
-
-public sealed class ExportBatchCoordinator
+public sealed class ExportBatchCoordinator : IExportBatchCoordinator
 {
     private readonly ExportService _exportService;
 
@@ -50,6 +27,52 @@ public sealed class ExportBatchCoordinator
         string namingMode,
         string prefix)
     {
+        return ExportCoreAsync(
+                sourceBitmap,
+                orderedCutouts,
+                selectedCutouts,
+                exportFolder,
+                namingMode,
+                prefix,
+                progress: null,
+                CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+    }
+
+    public Task<ExportBatchResult> ExportAsync(
+        SKBitmap sourceBitmap,
+        IReadOnlyList<CutoutModel> orderedCutouts,
+        IReadOnlyCollection<CutoutModel>? selectedCutouts,
+        string exportFolder,
+        string namingMode,
+        string prefix,
+        IProgress<ExportProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        return Task.Run(
+            () => ExportCoreAsync(
+                sourceBitmap,
+                orderedCutouts,
+                selectedCutouts,
+                exportFolder,
+                namingMode,
+                prefix,
+                progress,
+                cancellationToken),
+            cancellationToken);
+    }
+
+    private async Task<ExportBatchResult> ExportCoreAsync(
+        SKBitmap sourceBitmap,
+        IReadOnlyList<CutoutModel> orderedCutouts,
+        IReadOnlyCollection<CutoutModel>? selectedCutouts,
+        string exportFolder,
+        string namingMode,
+        string prefix,
+        IProgress<ExportProgress>? progress,
+        CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(sourceBitmap);
         ArgumentNullException.ThrowIfNull(orderedCutouts);
 
@@ -59,14 +82,20 @@ public sealed class ExportBatchCoordinator
             : null;
         var failures = new List<string>();
         var exported = 0;
+        var total = selected?.Count ?? orderedCutouts.Count;
+        var completed = 0;
 
         for (var index = 0; index < orderedCutouts.Count; index++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var cutout = orderedCutouts[index];
             if (selected is not null && !selected.Contains(cutout))
             {
                 continue;
             }
+
+            completed++;
+            progress?.Report(new ExportProgress(completed, total, cutout.Name));
 
             if (!GeometryHelper.IntersectsImage(
                     cutout.Geometry,
@@ -79,12 +108,18 @@ public sealed class ExportBatchCoordinator
 
             try
             {
-                _exportService.ExportCutout(
-                    sourceBitmap,
-                    cutout,
-                    exportFolder,
-                    BuildFileName(cutout, index + 1, namingMode, prefix));
+                await _exportService.ExportCutoutAsync(
+                        sourceBitmap,
+                        cutout,
+                        exportFolder,
+                        BuildFileName(cutout, index + 1, namingMode, prefix),
+                        cancellationToken)
+                    .ConfigureAwait(false);
                 exported++;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception ex)
             {

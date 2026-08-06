@@ -15,7 +15,7 @@ public sealed partial class CanvasController
 
         var uiScale = GetUiScale();
 
-        if (_viewModel.ActiveTool == CanvasTool.Lasso && _freehandPoints.Count > 1)
+        if (_viewModel.ActiveTool == CanvasTool.Lasso)
         {
             using var stroke = new SKPaint
             {
@@ -25,13 +25,10 @@ public sealed partial class CanvasController
                 Color = ResolveCutLineColor(),
             };
             using var path = new SKPath();
-            path.MoveTo(_freehandPoints[0].X, _freehandPoints[0].Y);
-            for (var index = 1; index < _freehandPoints.Count; index++)
+            if (AppendFreehandGuidePath(path))
             {
-                path.LineTo(_freehandPoints[index].X, _freehandPoints[index].Y);
+                canvas.DrawPath(path, stroke);
             }
-
-            canvas.DrawPath(path, stroke);
         }
 
         if (_viewModel.ActiveTool == CanvasTool.Polygon && _polygonPoints.Count > 0)

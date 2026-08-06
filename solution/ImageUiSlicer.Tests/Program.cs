@@ -1,4 +1,5 @@
 using ImageUiSlicer.Core.Geometry;
+using ImageUiSlicer.CanvasEngine.Freehand;
 using ImageUiSlicer.Models;
 using ImageUiSlicer.Services;
 using ImageUiSlicer.ViewModels;
@@ -20,17 +21,31 @@ internal static partial class Program
         [
             ("Full-image geometry exports every pixel", FullImageGeometryExportsEveryPixel),
             ("Image loading preserves original pixel dimensions", ImageLoadingPreservesOriginalPixelDimensions),
+            ("Supported picture formats come from one catalogue", SupportedPictureFormatsComeFromOneCatalog),
+            ("Background-loaded images transfer safely to the editor", BackgroundLoadedImageTransfersToEditor),
+            ("Source fingerprints distinguish same-size images", SourceFingerprintsDistinguishSameSizeImages),
             ("Fit view never enlarges a small source image", FitViewNeverEnlargesSmallSourceImage),
+            ("All viewport controls share one zoom step", ViewportControlsShareOneZoomStep),
             ("Off-image geometry is rejected", OffImageGeometryIsRejected),
             ("Split preview preserves before/after transparency", SplitPreviewIsCorrect),
             ("Inspector preview includes export padding", InspectorPreviewIncludesExportPadding),
+            ("Edge cut-outs preserve transparent export padding", EdgeCutoutPreservesTransparentPadding),
+            ("Small cut-out previews are not enlarged", SmallCutoutPreviewsAreNotEnlarged),
             ("Large curves use adaptive geometry", LargeCurvesUseAdaptiveGeometry),
             ("Every built-in shape creates valid geometry", EveryBuiltInShapeCreatesValidGeometry),
             ("Interior brush clicks do not resample an edge", InteriorBrushClickIsIgnored),
             ("Malformed workspace geometry is contained", MalformedWorkspaceGeometryIsContained),
+            ("Workspace cut-out limit is enforced during save and load", WorkspaceCutoutLimitIsEnforcedDuringSaveAndLoad),
+            ("Editor blocks cut-outs beyond the workspace limit", EditorBlocksCutoutsBeyondWorkspaceLimit),
             ("Workspace round-trip preserves compatible project data", WorkspaceRoundTripPreservesCompatibleData),
+            ("Workspace export settings stay with their workspace", WorkspaceExportSettingsStayWithWorkspace),
+            ("Unsafe workspace padding is repaired", UnsafeWorkspacePaddingIsRepaired),
+            ("Background-loaded workspaces transfer safely to the editor", BackgroundLoadedWorkspaceTransfersToEditor),
+            ("Failed workspace saves preserve live project state", FailedWorkspaceSavePreservesProjectState),
             ("New active outline clears committed selection", ActiveOutlineClearsCommittedSelection),
+            ("Off-image active outlines cannot be committed", OffImageActiveSelectionCannotBeCommitted),
             ("Switching away from an active outline is undoable", ActiveOutlineSwitchIsUndoable),
+            ("Undo history applies a geometry memory budget", UndoHistoryAppliesGeometryMemoryBudget),
             ("Saved-shape management and placement stay synchronized", SavedShapeSelectorsStaySynchronized),
             ("Saved-shape placement keeps the exact saved size", SavedShapePlacementKeepsExactSize),
             ("Saved shapes can be renamed and undone", SavedShapeRenameIsUndoable),
@@ -39,10 +54,14 @@ internal static partial class Program
             ("Cut-out ordering never moves image geometry", CutoutOrderingDoesNotMoveGeometry),
             ("Movement clamping preserves image boundaries", MovementClampingPreservesImageBoundaries),
             ("Multiple dropped images require a confirmed choice", MultipleDroppedImagesRequireConfirmedChoice),
+            ("Busy editor rejects dropped files", BusyEditorRejectsDroppedFiles),
             ("PNG export uses safe unique filenames", PngExportUsesSafeUniqueFilenames),
             ("Batch export preserves project order and skips invalid items", BatchExportPreservesOrderAndSkipsInvalidItems),
+            ("Background export supports progress and cancellation", BackgroundExportSupportsProgressAndCancellation),
             ("Ordering controls stay compact and command-bound", OrderingControlsStayCompactAndCommandBound),
             ("Cut tools use plain English and five lens levels", CutToolsUsePlainEnglishAndFiveLensLevels),
+            ("Freehand response modes preserve cursor alignment", FreehandResponseModesPreserveCursorAlignment),
+            ("Interrupted freehand drawing is cancelled cleanly", InterruptedFreehandGestureIsCancelled),
             ("Compact header protects photo preview space", CompactHeaderProtectsPhotoPreviewSpace),
             ("Light and dark themes expose the same resources", ThemePalettesExposeMatchingResources),
             ("Light appearance accent text stays readable", LightAppearanceAccentTextStaysReadable),
@@ -50,6 +69,8 @@ internal static partial class Program
             ("Side-panel controls stay compact", SidePanelControlsStayCompact),
             ("Visible action wording stays consistent", VisibleActionWordingStaysConsistent),
             ("Canvas engine depends on an editor contract, not the main view model", CanvasUsesEditorContract),
+            ("View models use injected in-memory settings", ViewModelsUseInjectedInMemorySettings),
+            ("Long operations lock and restore editor commands", LongOperationsLockAndRestoreEditorCommands),
             ("Custom scrollbars preserve orientation and range", ScrollBarTemplatePreservesControlState),
             ("Gallery loads in both appearances", GalleryLoadsInBothAppearances),
         ];
@@ -211,9 +232,12 @@ internal static partial class Program
         try
         {
             File.WriteAllText(projectPath, projectJson);
-            var project = new ProjectService().Load(projectPath);
+            var loadResult = new ProjectService().LoadWithReport(projectPath);
+            var project = loadResult.Project;
 
             Require(project.Cutouts.Count == 2, "Null workspace entries were not safely removed.");
+            Require(loadResult.WasRepaired, "Workspace repairs were not reported to the caller.");
+            Require(loadResult.Warnings.Count >= 3, "The workspace repair report omitted destructive repairs.");
             Require(
                 project.Cutouts.Select(cutout => cutout.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 2,
                 "Duplicate workspace IDs were not repaired.");
@@ -227,9 +251,97 @@ internal static partial class Program
         }
     }
 
+    private static void WorkspaceCutoutLimitIsEnforcedDuringSaveAndLoad()
+    {
+        var projectPath = Path.Combine(Path.GetTempPath(), $"photo-cutter-limit-{Guid.NewGuid():N}.iusproj");
+        var rejectedPath = Path.Combine(Path.GetTempPath(), $"photo-cutter-over-limit-{Guid.NewGuid():N}.iusproj");
+        try
+        {
+            var project = new ProjectModel
+            {
+                ProjectName = "Cut-out limit",
+                Cutouts = new System.Collections.ObjectModel.ObservableCollection<CutoutModel>(
+                    Enumerable.Range(0, WorkspacePolicy.MaxCutouts).Select(index => CreateCutout(
+                        $"Cut-out {index + 1}",
+                        new PointF(0, 0),
+                        new PointF(10, 0),
+                        new PointF(10, 10),
+                        new PointF(0, 10)))),
+            };
+            var service = new ProjectService();
+            service.Save(project, projectPath);
+            var loaded = service.LoadWithReport(projectPath).Project;
+            Require(
+                loaded.Cutouts.Count == WorkspacePolicy.MaxCutouts,
+                "A workspace at the documented cut-out limit did not round-trip.");
+
+            var previousPath = project.ProjectFilePath;
+            var previousModifiedUtc = project.ModifiedUtc;
+            project.Cutouts.Add(CreateCutout(
+                "One too many",
+                new PointF(0, 0),
+                new PointF(10, 0),
+                new PointF(10, 10),
+                new PointF(0, 10)));
+
+            var rejected = false;
+            try
+            {
+                service.Save(project, rejectedPath);
+            }
+            catch (InvalidDataException)
+            {
+                rejected = true;
+            }
+
+            Require(rejected, "A workspace above the cut-out limit was saved.");
+            Require(!File.Exists(rejectedPath), "A rejected workspace save still wrote a file.");
+            Require(project.ProjectFilePath == previousPath, "A rejected workspace save changed the live project path.");
+            Require(project.ModifiedUtc == previousModifiedUtc, "A rejected workspace save changed the live project timestamp.");
+        }
+        finally
+        {
+            File.Delete(projectPath);
+            File.Delete(rejectedPath);
+        }
+    }
+
+    private static void EditorBlocksCutoutsBeyondWorkspaceLimit()
+    {
+        using var source = CreateSolidBitmap(64, 64, SKColors.Coral);
+        var viewModel = CreateViewModel();
+        viewModel.ApplyImageProject("cutout-limit.png", source.Copy());
+        viewModel.Project.Cutouts = new System.Collections.ObjectModel.ObservableCollection<CutoutModel>(
+            Enumerable.Range(0, WorkspacePolicy.MaxCutouts - 1).Select(index => CreateCutout(
+                $"Cut-out {index + 1}",
+                new PointF(0, 0),
+                new PointF(10, 0),
+                new PointF(10, 10),
+                new PointF(0, 10))));
+
+        viewModel.SetActiveSelection(CreateSquareGeometry(20));
+        Require(viewModel.CommitSelectionCommand.CanExecute(null), "The final allowed cut-out could not be saved.");
+        viewModel.CommitSelectionCommand.Execute(null);
+        Require(
+            viewModel.Project.Cutouts.Count == WorkspacePolicy.MaxCutouts,
+            "The final allowed cut-out was not committed.");
+
+        viewModel.SetActiveSelection(CreateSquareGeometry(30));
+        Require(!viewModel.CanCommitOrFinalizeSelection, "The editor still advertised another cut-out at the limit.");
+        Require(!viewModel.CommitSelectionCommand.CanExecute(null), "The save command stayed enabled at the cut-out limit.");
+
+        // RelayCommand.Execute can be invoked directly by non-UI callers, so the
+        // workflow itself must enforce the same guard as the button state.
+        viewModel.CommitSelectionCommand.Execute(null);
+        Require(
+            viewModel.Project.Cutouts.Count == WorkspacePolicy.MaxCutouts,
+            "A direct command invocation created a cut-out above the workspace limit.");
+        Require(viewModel.HasActiveSelection, "The blocked outline was discarded instead of remaining editable.");
+    }
+
     private static void ActiveOutlineClearsCommittedSelection()
     {
-        var viewModel = new MainViewModel();
+        var viewModel = CreateViewModel();
         var cutout = CreateCutout(
             "Old cut-out",
             new PointF(5, 5),
@@ -248,7 +360,7 @@ internal static partial class Program
 
     private static void SavedShapeSelectorsStaySynchronized()
     {
-        var viewModel = new MainViewModel();
+        var viewModel = CreateViewModel();
         var first = CreateSavedShape("First", 0);
         var second = CreateSavedShape("Second", 10);
         var third = CreateSavedShape("Third", 20);
@@ -269,7 +381,7 @@ internal static partial class Program
 
     private static void ActiveOutlineSwitchIsUndoable()
     {
-        var viewModel = new MainViewModel();
+        var viewModel = CreateViewModel();
         var cutout = CreateCutout(
             "Committed",
             new PointF(5, 5),
@@ -289,7 +401,7 @@ internal static partial class Program
 
     private static void MultipleCutoutsAreNotBrushTarget()
     {
-        var viewModel = new MainViewModel();
+        var viewModel = CreateViewModel();
         var first = CreateCutout(
             "First",
             new PointF(0, 0),
@@ -314,7 +426,7 @@ internal static partial class Program
 
     private static void SavedShapeRenameIsUndoable()
     {
-        var viewModel = new MainViewModel();
+        var viewModel = CreateViewModel();
         var shape = CreateSavedShape("Original Shape", 0);
         viewModel.Project.SavedShapes.Add(shape);
         viewModel.SelectedSavedShape = shape;
@@ -331,7 +443,7 @@ internal static partial class Program
 
     private static void CutoutRenameIsUndoable()
     {
-        var viewModel = new MainViewModel();
+        var viewModel = CreateViewModel();
         var cutout = CreateCutout(
             "Original Cut-out",
             new PointF(0, 0),
@@ -353,7 +465,7 @@ internal static partial class Program
 
     private static void ScrollBarTemplatePreservesControlState()
     {
-        var window = new MainWindow();
+        var window = new MainWindow(CreateViewModel());
         try
         {
             var style = window.TryFindResource(typeof(ScrollBar)) as Style;
@@ -446,6 +558,61 @@ internal static partial class Program
         var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
         bitmap.Erase(color);
         return bitmap;
+    }
+
+    private static MainViewModel CreateViewModel()
+    {
+        return new MainViewModel(new InMemorySettingsService());
+    }
+
+    private static void ViewModelsUseInjectedInMemorySettings()
+    {
+        var settings = new InMemorySettingsService();
+        var viewModel = new MainViewModel(settings);
+        Require(settings.LoadCount == 1, "The injected settings store was not used during startup.");
+
+        viewModel.IsLightMode = !viewModel.IsLightMode;
+        Require(settings.SaveCount > 0, "Preference changes bypassed the injected settings store.");
+    }
+
+    private static void LongOperationsLockAndRestoreEditorCommands()
+    {
+        var viewModel = CreateViewModel();
+        Require(viewModel.IsNotBusy, "A new editor started in a busy state.");
+
+        Require(
+            viewModel.TryBeginOperation("Working…", CancellationToken.None, out var operationToken),
+            "The editor did not start a long operation.");
+        Require(viewModel.IsBusy && !viewModel.IsNotBusy, "The busy state did not lock the editor.");
+        Require(viewModel.CancelOperationCommand.CanExecute(null), "The cancellation command was not enabled.");
+
+        viewModel.CancelCurrentOperation();
+        Require(operationToken.IsCancellationRequested, "Cancellation was not forwarded to the active operation.");
+        viewModel.CompleteOperation();
+
+        Require(viewModel.IsNotBusy && !viewModel.IsBusy, "The editor did not leave the busy state.");
+        Require(!viewModel.CancelOperationCommand.CanExecute(null), "Cancellation stayed enabled after completion.");
+    }
+
+    private sealed class InMemorySettingsService : ImageUiSlicer.Services.Contracts.ISettingsService
+    {
+        private AppSettings _settings = new();
+
+        public int LoadCount { get; private set; }
+
+        public int SaveCount { get; private set; }
+
+        public AppSettings Load()
+        {
+            LoadCount++;
+            return _settings;
+        }
+
+        public void Save(AppSettings settings)
+        {
+            SaveCount++;
+            _settings = settings;
+        }
     }
 
     private static void Require(bool condition, string message)

@@ -31,4 +31,8 @@ public sealed class AppSettings
     public bool LastLightMode { get; set; }
 
     public bool LastSmoothZoomPreview { get; set; } = true;
+
+    public string LastFreehandResponse { get; set; } = nameof(FreehandResponse.Balanced);
+
+    public string LastFreehandSmoothing { get; set; } = nameof(FreehandSmoothing.Medium);
 }

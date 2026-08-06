@@ -210,12 +210,8 @@
                     <Button Content="Fit"
                             Style="{StaticResource ToolbarButtonStyle}"
                             Click="Fit_Click"
-                            IsEnabled="{Binding HasImage}" />
-                    <Button Content="100%"
-                            Style="{StaticResource ToolbarButtonStyle}"
-                            Click="ActualPixels_Click"
                             IsEnabled="{Binding HasImage}"
-                            ToolTip="Show one image pixel as one screen pixel (100% zoom)." />
+                            ToolTip="Fit the whole picture into the available preview space." />
                     <Button Content="{Binding PreviewFocusButtonLabel}"
                             Style="{StaticResource ToolbarButtonStyle}"
                             Click="PreviewFocus_Click"
@@ -273,6 +269,37 @@
                                 </Grid>
                                 <TextBlock Margin="0,5,0,0"
                                            Text="The lens appears automatically while you cut or refine an edge."
+                                           Foreground="{DynamicResource MutedBrush}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap" />
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="110" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Drawing response"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               VerticalAlignment="Center" />
+                                    <ComboBox Grid.Column="1"
+                                              Margin="0"
+                                              ItemsSource="{Binding FreehandResponseOptions}"
+                                              SelectedItem="{Binding FreehandResponse, Mode=TwoWay}" />
+                                </Grid>
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="110" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Line smoothing"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               VerticalAlignment="Center" />
+                                    <ComboBox Grid.Column="1"
+                                              Margin="0"
+                                              ItemsSource="{Binding FreehandSmoothingOptions}"
+                                              SelectedItem="{Binding FreehandSmoothing, Mode=TwoWay}" />
+                                </Grid>
+                                <TextBlock Margin="0,5,0,0"
+                                           Text="Hold Shift while drawing for temporary extra precision."
                                            Foreground="{DynamicResource MutedBrush}"
                                            FontSize="11"
                                            TextWrapping="Wrap" />

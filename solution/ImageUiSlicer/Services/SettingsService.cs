@@ -4,7 +4,7 @@ using ImageUiSlicer.Models;
 
 namespace ImageUiSlicer.Services;
 
-public sealed class SettingsService
+public sealed class SettingsService : Contracts.ISettingsService
 {
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using ImageUiSlicer.CanvasEngine.Freehand;
 
 namespace ImageUiSlicer.CanvasEngine;
 
@@ -173,10 +174,14 @@ public sealed partial class CanvasController
             }
 
             imagePoint = ClampToImage(imagePoint);
-            if (_freehandPoints.Count == 0 || Distance(_freehandPoints[^1], imagePoint) >= 1.5f)
-            {
-                _freehandPoints.Add(imagePoint);
-            }
+            _freehandLivePoint = imagePoint;
+            FreehandPathProcessor.TryAddPoint(
+                _freehandPoints,
+                imagePoint,
+                _viewModel.FreehandResponse,
+                _viewModel.FreehandSmoothing,
+                GetUiScale(),
+                precisionOverride: modifiers.HasFlag(ModifierKeys.Shift));
         }
     }
 
@@ -245,6 +250,7 @@ public sealed partial class CanvasController
 
     public void OnMouseLeave()
     {
+        var drawingWasCancelled = _isFreehandDrawing || _isShapeDrawing;
         _hasHoverImagePoint = false;
         _isPanning = false;
         _isSelectPanCandidate = false;
@@ -255,5 +261,11 @@ public sealed partial class CanvasController
 
         ResetActiveSelectionMove();
         EndBrushRefine();
+        CancelFreehandGesture();
+        _isShapeDrawing = false;
+        if (drawingWasCancelled && _viewModel is not null)
+        {
+            _viewModel.StatusText = "Drawing cancelled because pointer control was interrupted.";
+        }
     }
 }

@@ -33,6 +33,13 @@ public partial class MainWindow
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
+        if (VM.IsBusy)
+        {
+            VM.CancelCurrentOperation();
+            e.Cancel = true;
+            return;
+        }
+
         if (!ConfirmContinueWithUnsavedChanges())
         {
             e.Cancel = true;
