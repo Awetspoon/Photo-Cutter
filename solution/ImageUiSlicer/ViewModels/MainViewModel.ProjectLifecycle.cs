@@ -1,15 +1,16 @@
 using System.Collections.ObjectModel;
 using ImageUiSlicer.Models;
 using ImageUiSlicer.Services;
+using ImageUiSlicer.Services.Contracts;
 using SkiaSharp;
 
 namespace ImageUiSlicer.ViewModels;
 
 public sealed partial class MainViewModel
 {
-    private readonly SettingsService _settingsService = new();
-    private readonly ProjectService _projectService = new();
-    private readonly ImageService _imageService = new();
+    private readonly ISettingsService _settingsService;
+    private readonly IProjectService _projectService;
+    private readonly IImageService _imageService;
     private readonly AppSettings _settings;
 
     private SKBitmap? _sourceBitmap;
@@ -71,9 +72,14 @@ public sealed partial class MainViewModel
 
     public SKBitmap LoadBitmap(string path) => _imageService.LoadBitmap(path);
 
-    public ProjectModel LoadProjectMetadata(string path) => _projectService.Load(path);
+    public SourceImageFingerprint ReadSourceImageFingerprint(string path) => _imageService.ReadFingerprint(path);
 
-    public void ApplyImageProject(string imagePath, SKBitmap bitmap)
+    public ProjectLoadResult LoadProjectMetadata(string path) => _projectService.LoadWithReport(path);
+
+    public void ApplyImageProject(
+        string imagePath,
+        SKBitmap bitmap,
+        SourceImageFingerprint? fingerprint = null)
     {
         var reusableShapes = new ObservableCollection<SavedShapeModel>(
             Project.SavedShapes.Select(shape => shape.DeepClone()));
@@ -85,8 +91,16 @@ public sealed partial class MainViewModel
                 Path = imagePath,
                 PixelWidth = bitmap.Width,
                 PixelHeight = bitmap.Height,
+                FileSizeBytes = fingerprint?.FileSizeBytes ?? 0,
+                ContentSha256 = fingerprint?.ContentSha256 ?? string.Empty,
             },
             Defaults = CreateDefaultsForNewImage(),
+            ExportSettings = new ProjectExportSettingsModel
+            {
+                Preset = ExportPreset,
+                NamingMode = ExportNamingMode,
+                Prefix = ExportPrefix,
+            },
             SavedShapes = reusableShapes,
             ShowCutoutsOverlay = true,
         };
@@ -107,6 +121,7 @@ public sealed partial class MainViewModel
 
     public void SaveProject(string filePath)
     {
+        SyncProjectExportSettings();
         _projectService.Save(Project, filePath);
         RememberProjectFolder(filePath);
         IsDirty = false;
@@ -134,6 +149,7 @@ public sealed partial class MainViewModel
             Project.ProjectName = string.IsNullOrWhiteSpace(Project.ProjectName)
                 ? Path.GetFileNameWithoutExtension(imagePath)
                 : Project.ProjectName;
+            ApplyProjectExportSettings();
             ReconcileExportPresetWithProjectDefaults();
 
             ClearActiveSelection(recordHistory: false);
@@ -175,6 +191,7 @@ public sealed partial class MainViewModel
         RaisePropertyChanged(nameof(SourceImageFullPathLabel));
         RaisePropertyChanged(nameof(WindowTitle));
         RefreshSelectedCutoutInspectorPreview();
+        PersistSettings();
 
         RefreshCommands();
     }

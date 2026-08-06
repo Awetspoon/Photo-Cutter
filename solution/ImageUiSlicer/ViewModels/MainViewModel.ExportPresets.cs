@@ -37,6 +37,7 @@ public sealed partial class MainViewModel
 
             _settings.LastExportPreset = normalized;
             ApplyExportPreset(normalized, markDirty: false, applyToExistingCutouts: true);
+            SyncProjectExportSettings();
             PersistSettings();
             if (HasImage)
             {
@@ -76,6 +77,7 @@ public sealed partial class MainViewModel
             _exportPrefix = definition.FilePrefix;
             RaisePropertyChanged(nameof(ExportPrefix));
             _settings.LastExportPrefix = definition.FilePrefix;
+            SyncProjectExportSettings();
 
             Project.Defaults.Scale = defaults.Scale;
             Project.Defaults.TargetPixelSize = defaults.TargetPixelSize;
@@ -119,7 +121,33 @@ public sealed partial class MainViewModel
 
         _exportPreset = "custom";
         _settings.LastExportPreset = _exportPreset;
+        SyncProjectExportSettings();
         RaisePropertyChanged(nameof(ExportPreset));
+    }
+
+    private void ApplyProjectExportSettings()
+    {
+        Project.ExportSettings ??= new ProjectExportSettingsModel();
+        _exportPreset = NormalizeExportPreset(Project.ExportSettings.Preset);
+        _exportNamingMode = ExportOptionsPolicy.NormalizeNamingMode(Project.ExportSettings.NamingMode);
+        _exportPrefix = ExportOptionsPolicy.NormalizeFilePrefix(Project.ExportSettings.Prefix);
+        SyncProjectExportSettings();
+
+        _settings.LastExportPreset = _exportPreset;
+        _settings.LastExportNamingMode = _exportNamingMode;
+        _settings.LastExportPrefix = _exportPrefix;
+
+        RaisePropertyChanged(nameof(ExportPreset));
+        RaisePropertyChanged(nameof(ExportNamingMode));
+        RaisePropertyChanged(nameof(ExportPrefix));
+    }
+
+    private void SyncProjectExportSettings()
+    {
+        Project.ExportSettings ??= new ProjectExportSettingsModel();
+        Project.ExportSettings.Preset = _exportPreset;
+        Project.ExportSettings.NamingMode = _exportNamingMode;
+        Project.ExportSettings.Prefix = _exportPrefix;
     }
 
     private void ReconcileExportPresetWithProjectDefaults()

@@ -40,7 +40,10 @@ public sealed partial class CanvasController
         lensX = Math.Clamp(lensX, MagnifierRadius + 8f, viewportWidth - MagnifierRadius - 8f);
         lensY = Math.Clamp(lensY, MagnifierRadius + 8f, viewportHeight - MagnifierRadius - 8f);
 
-        var magnifierZoom = Math.Clamp(_viewModel.PrecisionMagnifierZoom, 5, 10);
+        var magnifierZoom = Math.Clamp(
+            _viewModel.PrecisionMagnifierZoom,
+            ViewportOptions.MinimumMagnifierZoom,
+            ViewportOptions.MaximumMagnifierZoom);
         var sourceRadius = MagnifierRadius / magnifierZoom;
         var sourceRect = SKRect.Create(
             _hoverImagePoint.X - sourceRadius,
@@ -157,13 +160,9 @@ public sealed partial class CanvasController
             guidePath.AddPath(activePath);
         }
 
-        if (_viewModel.ActiveTool == CanvasTool.Lasso && _freehandPoints.Count > 1)
+        if (_viewModel.ActiveTool == CanvasTool.Lasso)
         {
-            guidePath.MoveTo(_freehandPoints[0].X, _freehandPoints[0].Y);
-            for (var index = 1; index < _freehandPoints.Count; index++)
-            {
-                guidePath.LineTo(_freehandPoints[index].X, _freehandPoints[index].Y);
-            }
+            AppendFreehandGuidePath(guidePath);
         }
 
         if (_viewModel.ActiveTool == CanvasTool.Polygon && _polygonPoints.Count > 0)

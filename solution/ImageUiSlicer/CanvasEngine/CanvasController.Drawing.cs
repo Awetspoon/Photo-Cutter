@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Input;
 using ImageUiSlicer.Models;
+using ImageUiSlicer.CanvasEngine.Freehand;
+using SkiaSharp;
 
 namespace ImageUiSlicer.CanvasEngine;
 
@@ -10,6 +12,7 @@ public sealed partial class CanvasController
 
     private bool _isFreehandDrawing;
     private readonly List<PointF> _freehandPoints = new();
+    private PointF? _freehandLivePoint;
     private readonly List<PointF> _polygonPoints = new();
 
     public bool HasPendingPolygon => _viewModel?.ActiveTool == CanvasTool.Polygon && _polygonPoints.Count > 0;
@@ -24,7 +27,9 @@ public sealed partial class CanvasController
         }
 
         _freehandPoints.Clear();
-        _freehandPoints.Add(ClampToImage(imagePoint));
+        var startPoint = ClampToImage(imagePoint);
+        _freehandPoints.Add(startPoint);
+        _freehandLivePoint = startPoint;
         _isFreehandDrawing = true;
     }
 
@@ -34,15 +39,20 @@ public sealed partial class CanvasController
         if (TryScreenToImage(position, out var imagePoint))
         {
             imagePoint = ClampToImage(imagePoint);
-            if (_freehandPoints.Count == 0 || Distance(_freehandPoints[^1], imagePoint) >= 1.5f)
-            {
-                _freehandPoints.Add(imagePoint);
-            }
+            _freehandLivePoint = imagePoint;
+            FreehandPathProcessor.TryAddPoint(
+                _freehandPoints,
+                imagePoint,
+                _viewModel!.FreehandResponse,
+                _viewModel.FreehandSmoothing,
+                GetUiScale(),
+                force: true);
         }
 
         if (_freehandPoints.Count < 3)
         {
             _freehandPoints.Clear();
+            _freehandLivePoint = null;
             _viewModel!.StatusText = "Selection too small.";
             return;
         }
@@ -55,6 +65,36 @@ public sealed partial class CanvasController
         });
         _viewModel.StatusText = "Draw Around selection is ready. Check the edge, then choose Save Cut-out.";
         _freehandPoints.Clear();
+        _freehandLivePoint = null;
+    }
+
+    private void CancelFreehandGesture()
+    {
+        _isFreehandDrawing = false;
+        _freehandPoints.Clear();
+        _freehandLivePoint = null;
+    }
+
+    private bool AppendFreehandGuidePath(SKPath path)
+    {
+        if (_freehandPoints.Count == 0)
+        {
+            return false;
+        }
+
+        path.MoveTo(_freehandPoints[0].X, _freehandPoints[0].Y);
+        for (var index = 1; index < _freehandPoints.Count; index++)
+        {
+            path.LineTo(_freehandPoints[index].X, _freehandPoints[index].Y);
+        }
+
+        if (_freehandLivePoint is PointF livePoint && livePoint != _freehandPoints[^1])
+        {
+            path.LineTo(livePoint.X, livePoint.Y);
+        }
+
+        return _freehandPoints.Count > 1 ||
+               (_freehandLivePoint is PointF pointer && pointer != _freehandPoints[0]);
     }
 
     private void AddPolygonPoint(Point position, int clickCount)

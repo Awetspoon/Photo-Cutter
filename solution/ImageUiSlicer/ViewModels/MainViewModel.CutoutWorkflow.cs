@@ -1,5 +1,6 @@
 using ImageUiSlicer.Core.Geometry;
 using ImageUiSlicer.Models;
+using ImageUiSlicer.Services;
 
 namespace ImageUiSlicer.ViewModels;
 
@@ -171,10 +172,26 @@ public sealed partial class MainViewModel
             return;
         }
 
+        if (!WorkspacePolicy.CanAddCutout(Project.Cutouts.Count))
+        {
+            StatusText = $"This workspace already has {WorkspacePolicy.MaxCutouts:N0} cut-outs. Delete one before saving another.";
+            RefreshCommands();
+            return;
+        }
+
         if (!GeometryHelper.IsValidGeometry(ActiveSelection.Geometry))
         {
             ClearActiveSelection(recordHistory: false);
             StatusText = "That outline is incomplete. Draw a closed outline with at least three points.";
+            return;
+        }
+
+        if (SourceBitmap is null || !GeometryHelper.IntersectsImage(
+                ActiveSelection.Geometry,
+                SourceBitmap.Width,
+                SourceBitmap.Height))
+        {
+            StatusText = "That outline is outside the image. Move it over the image before saving.";
             return;
         }
 

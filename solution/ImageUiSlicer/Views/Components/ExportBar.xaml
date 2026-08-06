@@ -91,6 +91,7 @@
                                VerticalAlignment="Center"
                                Margin="0,0,12,10" />
                     <TextBox Width="118"
+                             MaxLength="120"
                              Margin="0,0,12,10"
                              Text="{Binding ExportPrefix, UpdateSourceTrigger=LostFocus}" />
                 </WrapPanel>

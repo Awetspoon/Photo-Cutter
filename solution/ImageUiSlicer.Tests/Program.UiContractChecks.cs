@@ -2,20 +2,101 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using ImageUiSlicer.CanvasEngine;
+using ImageUiSlicer.CanvasEngine.Freehand;
 using ImageUiSlicer.CanvasEngine.Contracts;
+using ImageUiSlicer.Models;
 using ImageUiSlicer.ViewModels;
 using ImageUiSlicer.Views;
 using ImageUiSlicer.Views.Components;
+using SkiaSharp;
 
 namespace ImageUiSlicer.Tests;
 
 internal static partial class Program
 {
+    private static void FreehandResponseModesPreserveCursorAlignment()
+    {
+        foreach (var response in Enum.GetValues<FreehandResponse>())
+        {
+            var points = new List<PointF> { new(0, 0), new(2, 1) };
+            var pointer = new PointF(5, 3);
+            Require(
+                FreehandPathProcessor.TryAddPoint(points, pointer, response, FreehandSmoothing.High),
+                $"{response} response rejected a valid pointer movement.");
+            Require(points[^1] == pointer, $"{response} response allowed the line to lag behind the pointer.");
+        }
+
+        var balanced = new List<PointF> { new(0, 0) };
+        var precise = new List<PointF> { new(0, 0) };
+        Require(!FreehandPathProcessor.TryAddPoint(
+                balanced, new PointF(0.5f, 0), FreehandResponse.Balanced, FreehandSmoothing.Low),
+            "Balanced response stopped filtering tiny movements.");
+        Require(FreehandPathProcessor.TryAddPoint(
+                precise, new PointF(0.5f, 0), FreehandResponse.Balanced, FreehandSmoothing.Low, precisionOverride: true),
+            "Holding Shift did not enable the temporary precise response.");
+        Require(!FreehandPathProcessor.TryAddPoint(
+                precise, precise[^1], FreehandResponse.Direct, FreehandSmoothing.Low, force: true),
+            "Releasing over the last point added a duplicate freehand point.");
+
+        foreach (var viewScale in new[] { 0.25f, 1f, 5f, 10f, 32f })
+        {
+            var accepted = new List<PointF> { new(0, 0) };
+            var rejected = new List<PointF> { new(0, 0) };
+            Require(
+                FreehandPathProcessor.TryAddPoint(
+                    accepted,
+                    new PointF(2f / viewScale, 0),
+                    FreehandResponse.Balanced,
+                    FreehandSmoothing.Low,
+                    viewScale),
+                $"Balanced response rejected the same 2 px movement at {viewScale:0.##}x zoom.");
+            Require(
+                !FreehandPathProcessor.TryAddPoint(
+                    rejected,
+                    new PointF(1f / viewScale, 0),
+                    FreehandResponse.Balanced,
+                    FreehandSmoothing.Low,
+                    viewScale),
+                $"Balanced response stopped filtering the same 1 px movement at {viewScale:0.##}x zoom.");
+        }
+
+        var viewModel = CreateViewModel();
+        Require(viewModel.FreehandResponseOptions.SequenceEqual(Enum.GetValues<FreehandResponse>()),
+            "A freehand response choice is missing from View Settings.");
+        Require(viewModel.FreehandSmoothingOptions.SequenceEqual(Enum.GetValues<FreehandSmoothing>()),
+            "A freehand smoothing choice is missing from View Settings.");
+    }
+
+    private static void InterruptedFreehandGestureIsCancelled()
+    {
+        using var source = CreateSolidBitmap(100, 100, SKColors.Coral);
+        using var renderTarget = new SKBitmap(200, 200, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(renderTarget);
+        var viewModel = CreateViewModel();
+        viewModel.ApplyImageProject("interrupted-drawing.png", source.Copy());
+        viewModel.SetCanvasView(1, 0, 0);
+
+        var controller = new CanvasController();
+        controller.Attach(viewModel);
+        controller.Render(canvas, 200, 200);
+        controller.OnMouseDown(new Point(60, 60), System.Windows.Input.ModifierKeys.None, 1);
+        controller.OnMouseMove(new Point(80, 60), leftButtonPressed: true, panButtonPressed: false, System.Windows.Input.ModifierKeys.None);
+        controller.OnMouseMove(new Point(80, 80), leftButtonPressed: true, panButtonPressed: false, System.Windows.Input.ModifierKeys.None);
+
+        controller.OnMouseLeave();
+        controller.OnMouseUp(new Point(60, 80));
+
+        Require(!viewModel.HasActiveSelection, "A lost pointer capture committed a partial Draw Around outline.");
+        Require(
+            viewModel.StatusText.Contains("cancelled", StringComparison.OrdinalIgnoreCase),
+            "Interrupted drawing did not explain that the temporary line was cancelled.");
+    }
+
     private static void CompactHeaderProtectsPhotoPreviewSpace()
     {
         const double maxTwoRowHeaderHeight = 104;
         const double wideHeaderContractWidth = 1436;
-        var window = new MainWindow
+        var window = new MainWindow(CreateViewModel())
         {
             Width = 1460,
             Height = 780,
@@ -64,7 +145,7 @@ internal static partial class Program
 
     private static void CutToolsUsePlainEnglishAndFiveLensLevels()
     {
-        var window = new MainWindow();
+        var window = new MainWindow(CreateViewModel());
         try
         {
             window.ShowActivated = false;
@@ -88,6 +169,8 @@ internal static partial class Program
                 .ToHashSet(StringComparer.Ordinal);
             Require(buttonLabels.Contains("Save as Reusable Shape"), "The saved-shape action no longer describes both valid sources.");
             Require(!buttonLabels.Contains("Save Current Outline as Shape"), "The misleading outline-only saved-shape label returned.");
+            Require(buttonLabels.Contains("Fit"), "The simple Fit view control was removed.");
+            Require(!buttonLabels.Contains("100%"), "The duplicate-looking 100% view button returned to the toolbar.");
 
             var viewModel = (MainViewModel)window.DataContext;
             Require(
@@ -102,7 +185,7 @@ internal static partial class Program
 
     private static void OrderingControlsStayCompactAndCommandBound()
     {
-        var window = new MainWindow();
+        var window = new MainWindow(CreateViewModel());
         try
         {
             window.ShowActivated = false;
@@ -159,7 +242,7 @@ internal static partial class Program
 
     private static void PaneBoundsProtectImagePreview()
     {
-        var window = new MainWindow();
+        var window = new MainWindow(CreateViewModel());
         try
         {
             var left = window.FindName("LeftPaneColumn") as ColumnDefinition ??
@@ -222,7 +305,7 @@ internal static partial class Program
 
     private static void SidePanelControlsStayCompact()
     {
-        var window = new MainWindow
+        var window = new MainWindow(CreateViewModel())
         {
             Width = 1000,
             Height = 620,

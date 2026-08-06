@@ -12,6 +12,7 @@ public sealed class ProjectModel : ObservableObject
     private DateTime _modifiedUtc = DateTime.UtcNow;
     private SourceImageModel _sourceImage = new();
     private ExportOptionsModel _defaults = new();
+    private ProjectExportSettingsModel _exportSettings = new();
     private bool _showCutoutsOverlay = true;
     private ObservableCollection<CutoutModel> _cutouts = new();
     private ObservableCollection<SavedShapeModel> _savedShapes = new();
@@ -51,6 +52,12 @@ public sealed class ProjectModel : ObservableObject
     {
         get => _defaults;
         set => SetProperty(ref _defaults, value);
+    }
+
+    public ProjectExportSettingsModel ExportSettings
+    {
+        get => _exportSettings;
+        set => SetProperty(ref _exportSettings, value);
     }
 
     public bool ShowCutoutsOverlay

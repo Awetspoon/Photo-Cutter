@@ -2,27 +2,12 @@
 
 namespace ImageUiSlicer.Services;
 
-public sealed class ImageService
+public readonly record struct SourceImageFingerprint(long FileSizeBytes, string ContentSha256);
+
+public sealed class ImageService : Contracts.IImageService
 {
-    private static readonly HashSet<string> SupportedExtensions =
-    [
-        ".png",
-        ".jpg",
-        ".jpeg",
-        ".bmp",
-        ".gif",
-        ".webp",
-    ];
-
-    public bool IsSupportedImage(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return false;
-        }
-
-        return SupportedExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
-    }
+    public bool IsSupportedImage(string path) =>
+        Core.Images.ImageFormatCatalog.SupportsFile(path);
 
     public SKBitmap LoadBitmap(string path)
     {
@@ -52,6 +37,14 @@ public sealed class ImageService
         }
 
         return ApplyEncodedOrientation(bitmap, codec.EncodedOrigin);
+    }
+
+    public SourceImageFingerprint ReadFingerprint(string path)
+    {
+        using var stream = File.OpenRead(path);
+        var fileSizeBytes = stream.Length;
+        var hash = System.Security.Cryptography.SHA256.HashData(stream);
+        return new SourceImageFingerprint(fileSizeBytes, Convert.ToHexString(hash).ToLowerInvariant());
     }
 
     private static SKBitmap ApplyEncodedOrientation(SKBitmap source, SKEncodedOrigin origin)

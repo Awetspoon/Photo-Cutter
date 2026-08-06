@@ -69,6 +69,17 @@ public partial class MainWindow
 
     private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (VM.IsBusy)
+        {
+            if (e.Key == Key.Escape)
+            {
+                VM.CancelCurrentOperation();
+                e.Handled = true;
+            }
+
+            return;
+        }
+
         var isCanvasFocused = CanvasHost.IsKeyboardFocusWithin;
         if (isCanvasFocused && e.Key == Key.Escape && (CanvasHost.HasPendingPolygon || _polygonEscapeHoldPending || _polygonEscapeHoldTriggered))
         {

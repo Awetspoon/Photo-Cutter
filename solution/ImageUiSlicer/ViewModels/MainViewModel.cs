@@ -2,6 +2,10 @@ using System.Collections.ObjectModel;
 using ImageUiSlicer.CanvasEngine.Contracts;
 using ImageUiSlicer.Infrastructure;
 using ImageUiSlicer.Models;
+using ImageUiSlicer.Presentation.Preview;
+using ImageUiSlicer.Services;
+using ImageUiSlicer.Services.Contracts;
+using ImageUiSlicer.Workflows.Exporting;
 using SkiaSharp;
 
 namespace ImageUiSlicer.ViewModels;
@@ -15,7 +19,27 @@ public sealed partial class MainViewModel : ObservableObject, ICanvasEditorConte
     private bool _suspendDirtyTracking;
 
     public MainViewModel()
+        : this(
+            new SettingsService(),
+            new ProjectService(),
+            new ImageService(),
+            new ExportBatchCoordinator(),
+            new CutoutPreviewFactory())
     {
+    }
+
+    public MainViewModel(
+        ISettingsService settingsService,
+        IProjectService? projectService = null,
+        IImageService? imageService = null,
+        IExportBatchCoordinator? exportBatchCoordinator = null,
+        ICutoutPreviewFactory? cutoutPreviewFactory = null)
+    {
+        _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
+        _projectService = projectService ?? new ProjectService();
+        _imageService = imageService ?? new ImageService();
+        _exportBatchCoordinator = exportBatchCoordinator ?? new ExportBatchCoordinator();
+        _cutoutPreviewFactory = cutoutPreviewFactory ?? new CutoutPreviewFactory();
         _settings = _settingsService.Load();
         InitializeLayoutPreferences();
         _exportFolder = _settings.DefaultExportFolder;
@@ -25,9 +49,14 @@ public sealed partial class MainViewModel : ObservableObject, ICanvasEditorConte
         SelectedCutouts = new ObservableCollection<CutoutModel>();
         AttachProject(Project);
 
-        ExportAllCommand = new RelayCommand(ExportAll, () => HasImage && Project.Cutouts.Count > 0 && !string.IsNullOrWhiteSpace(ExportFolder));
-        ExportSelectedCommand = new RelayCommand(ExportSelected, () => HasImage && SelectedCutouts.Count > 0 && !string.IsNullOrWhiteSpace(ExportFolder));
-        CommitSelectionCommand = new RelayCommand(CommitSelection, () => HasActiveSelection && HasImage);
+        ExportAllCommand = new AsyncRelayCommand(
+            cancellationToken => ExportCutoutsAsync(selectedCutouts: null, cancellationToken),
+            () => IsNotBusy && HasImage && Project.Cutouts.Count > 0 && !string.IsNullOrWhiteSpace(ExportFolder));
+        ExportSelectedCommand = new AsyncRelayCommand(
+            cancellationToken => ExportCutoutsAsync(SelectedCutouts, cancellationToken),
+            () => IsNotBusy && HasImage && SelectedCutouts.Count > 0 && !string.IsNullOrWhiteSpace(ExportFolder));
+        CancelOperationCommand = new RelayCommand(CancelCurrentOperation, () => IsBusy);
+        CommitSelectionCommand = new RelayCommand(CommitSelection, () => CanCommitOrFinalizeSelection);
         ClearSelectionCommand = new RelayCommand(() => ClearActiveSelection(), () => HasActiveSelection);
         DeleteSelectedCommand = new RelayCommand(DeleteSelectedCutouts, () => SelectedCutouts.Count > 0);
         MoveUpCommand = new RelayCommand(MoveUp, CanMoveUp);
@@ -39,6 +68,7 @@ public sealed partial class MainViewModel : ObservableObject, ICanvasEditorConte
         InitializeCutoutNaming();
         InitializeSavedShapeLibrary();
         ApplyExportPreset(ExportPreset, markDirty: false, applyToExistingCutouts: false);
+        SyncProjectExportSettings();
         RefreshSelectedCutoutInspectorPreview();
 
         UpdateComputedState();
@@ -107,7 +137,10 @@ public sealed partial class MainViewModel : ObservableObject, ICanvasEditorConte
 
     public bool HasActiveSelection => ActiveSelection.HasSelection;
 
-    public bool CanCommitOrFinalizeSelection => HasImage && HasActiveSelection;
+    public bool CanCommitOrFinalizeSelection =>
+        HasImage &&
+        HasActiveSelection &&
+        WorkspacePolicy.CanAddCutout(Project.Cutouts.Count);
 
     public bool HasSelectedCutout => PrimarySelectedCutout is not null;
 

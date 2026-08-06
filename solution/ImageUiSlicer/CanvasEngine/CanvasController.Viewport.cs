@@ -7,8 +7,6 @@ namespace ImageUiSlicer.CanvasEngine;
 
 public sealed partial class CanvasController
 {
-    private const float MinScale = 0.001f;
-    private const float MaxScale = 32f;
     private const double SelectPanThreshold = 6d;
 
     private float _viewportWidth;
@@ -45,9 +43,9 @@ public sealed partial class CanvasController
         _viewModel.SetCanvasView(1, 0, 0);
     }
 
-    public void ZoomIn() => ZoomAtViewportCenter(1.2f);
+    public void ZoomIn() => ZoomAtViewportCenter(ViewportOptions.ZoomStep);
 
-    public void ZoomOut() => ZoomAtViewportCenter(1f / 1.2f);
+    public void ZoomOut() => ZoomAtViewportCenter(1f / ViewportOptions.ZoomStep);
 
     public void OnMouseWheel(Point position, int delta)
     {
@@ -61,9 +59,9 @@ public sealed partial class CanvasController
             focusPoint = new PointF(_viewModel.SourceBitmap.Width / 2f, _viewModel.SourceBitmap.Height / 2f);
         }
 
-        var scaleFactor = delta > 0 ? 1.1f : 1f / 1.1f;
-        var currentScale = Math.Max(MinScale, (float)(_viewModel.CanvasScale <= 0 ? ComputeFitScale(_viewModel.SourceBitmap.Width, _viewModel.SourceBitmap.Height) : _viewModel.CanvasScale));
-        var newScale = Math.Clamp(currentScale * scaleFactor, MinScale, MaxScale);
+        var scaleFactor = delta > 0 ? ViewportOptions.ZoomStep : 1f / ViewportOptions.ZoomStep;
+        var currentScale = Math.Max(ViewportOptions.MinimumScale, (float)(_viewModel.CanvasScale <= 0 ? ComputeFitScale(_viewModel.SourceBitmap.Width, _viewModel.SourceBitmap.Height) : _viewModel.CanvasScale));
+        var newScale = Math.Clamp(currentScale * scaleFactor, ViewportOptions.MinimumScale, ViewportOptions.MaximumScale);
 
         var offsetBefore = GetImageOffset(currentScale, _viewModel.PanX, _viewModel.PanY, _viewModel.SourceBitmap.Width, _viewModel.SourceBitmap.Height);
         var screenX = offsetBefore.X + (focusPoint.X * currentScale);
@@ -180,7 +178,7 @@ public sealed partial class CanvasController
         }
 
         var currentScale = GetUiScale();
-        var newScale = Math.Clamp(currentScale * scaleFactor, MinScale, MaxScale);
+        var newScale = Math.Clamp(currentScale * scaleFactor, ViewportOptions.MinimumScale, ViewportOptions.MaximumScale);
         var offsetBefore = GetImageOffset(currentScale, _viewModel.PanX, _viewModel.PanY, _viewModel.SourceBitmap.Width, _viewModel.SourceBitmap.Height);
         var screenX = offsetBefore.X + (focusPoint.X * currentScale);
         var screenY = offsetBefore.Y + (focusPoint.Y * currentScale);
@@ -195,7 +193,7 @@ public sealed partial class CanvasController
 
     private float GetUiScale()
     {
-        return (float)Math.Max(_viewModel?.CanvasScale ?? 1, MinScale);
+        return (float)Math.Max(_viewModel?.CanvasScale ?? 1, ViewportOptions.MinimumScale);
     }
 
     private SKPoint GetImageOffset(float scale, double panX, double panY, int imageWidth, int imageHeight)

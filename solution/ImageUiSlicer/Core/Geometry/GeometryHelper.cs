@@ -112,19 +112,27 @@ public static class GeometryHelper
         var maxX = points.Max(point => (double)point.X);
         var maxY = points.Max(point => (double)point.Y);
 
-        // Clamp in floating-point space before converting to int. This keeps
-        // malformed but finite extreme coordinates from overflowing conversion.
-        var left = (int)Math.Floor(Math.Clamp(minX - padding, 0d, imageWidth));
-        var top = (int)Math.Floor(Math.Clamp(minY - padding, 0d, imageHeight));
-        var right = (int)Math.Ceiling(Math.Clamp(maxX + padding, 0d, imageWidth));
-        var bottom = (int)Math.Ceiling(Math.Clamp(maxY + padding, 0d, imageHeight));
+        // The visible geometry is bounded by the source image, but requested
+        // padding belongs to the output canvas. Allowing the padded crop to
+        // extend beyond the source preserves a transparent border even when a
+        // cut-out touches an image edge.
+        var visibleMinX = Math.Clamp(minX, 0d, imageWidth);
+        var visibleMinY = Math.Clamp(minY, 0d, imageHeight);
+        var visibleMaxX = Math.Clamp(maxX, 0d, imageWidth);
+        var visibleMaxY = Math.Clamp(maxY, 0d, imageHeight);
+        var left = SaturatingInt(Math.Floor(visibleMinX - padding));
+        var top = SaturatingInt(Math.Floor(visibleMinY - padding));
+        var right = SaturatingInt(Math.Ceiling(visibleMaxX + padding));
+        var bottom = SaturatingInt(Math.Ceiling(visibleMaxY + padding));
 
-        if (right <= left || bottom <= top)
+        var width = (long)right - left;
+        var height = (long)bottom - top;
+        if (width <= 0 || height <= 0 || width > int.MaxValue || height > int.MaxValue)
         {
             return false;
         }
 
-        crop = new BBox(left, top, right - left, bottom - top);
+        crop = new BBox(left, top, (int)width, (int)height);
         return true;
     }
 

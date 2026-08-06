@@ -6,6 +6,7 @@ namespace ImageUiSlicer.ViewModels;
 public sealed partial class MainViewModel
 {
     private const int MaxHistoryEntries = 80;
+    private const long MaxHistoryGeometryPoints = 500_000;
 
     private readonly Stack<EditorSnapshot> _undoStack = new();
     private readonly Stack<EditorSnapshot> _redoStack = new();
@@ -86,6 +87,7 @@ public sealed partial class MainViewModel
             _settings.LastExportPreset = _exportPreset;
             _settings.LastExportNamingMode = _exportNamingMode;
             _settings.LastExportPrefix = _exportPrefix;
+            SyncProjectExportSettings();
 
             SelectedSavedShape = snapshot.SelectedSavedShapeId is null
                 ? Project.SavedShapes.FirstOrDefault()
@@ -135,20 +137,32 @@ public sealed partial class MainViewModel
 
     private static void PushHistorySnapshot(Stack<EditorSnapshot> stack, EditorSnapshot snapshot)
     {
-        if (stack.Count >= MaxHistoryEntries)
+        stack.Push(snapshot);
+
+        var retained = new List<EditorSnapshot>();
+        long retainedGeometryPoints = 0;
+        foreach (var entry in stack)
         {
-            var recentEntries = stack
-                .Take(MaxHistoryEntries - 1)
-                .Reverse()
-                .ToList();
-            stack.Clear();
-            foreach (var entry in recentEntries)
+            if (retained.Count >= MaxHistoryEntries)
             {
-                stack.Push(entry);
+                break;
             }
+
+            var entryPoints = Math.Max(0, entry.GeometryPointCount);
+            if (retained.Count > 0 && retainedGeometryPoints + entryPoints > MaxHistoryGeometryPoints)
+            {
+                break;
+            }
+
+            retained.Add(entry);
+            retainedGeometryPoints += entryPoints;
         }
 
-        stack.Push(snapshot);
+        stack.Clear();
+        foreach (var entry in retained.AsEnumerable().Reverse())
+        {
+            stack.Push(entry);
+        }
     }
 
     private sealed record EditorSnapshot(
@@ -164,5 +178,11 @@ public sealed partial class MainViewModel
         PathGeometryModel? ActiveSelectionGeometry,
         BBox ActiveSelectionBBox,
         bool HasActiveSelection,
-        bool WasDirty);
+        bool WasDirty)
+    {
+        public long GeometryPointCount =>
+            Cutouts.Sum(cutout => (long)cutout.Geometry.Points.Count) +
+            SavedShapes.Sum(shape => (long)shape.Geometry.Points.Count) +
+            (ActiveSelectionGeometry?.Points.Count ?? 0);
+    }
 }

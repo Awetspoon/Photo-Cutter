@@ -37,6 +37,10 @@ public interface ICanvasEditorState
 
     int PrecisionMagnifierZoom { get; }
 
+    FreehandResponse FreehandResponse { get; }
+
+    FreehandSmoothing FreehandSmoothing { get; }
+
     int RefineBrushSize { get; }
 
     double CanvasScale { get; }
