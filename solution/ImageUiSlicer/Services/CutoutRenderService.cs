@@ -43,39 +43,8 @@ public sealed class CutoutRenderService
         var height = crop.H;
         var renderScale = ResolveRenderScale(width, height, scale, targetPixelSize, out var targetWidth, out var targetHeight);
         ValidateBitmapSize(targetWidth, targetHeight);
-        var targetInfo = new SKImageInfo(targetWidth, targetHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
-        var target = new SKBitmap(targetInfo);
-
-        using var canvas = new SKCanvas(target);
-        using var path = GeometryHelper.BuildPath(geometry);
-        canvas.Clear(SKColors.Transparent);
-
-        canvas.Save();
-        canvas.Scale(renderScale);
-        canvas.Translate(-left, -top);
-        canvas.ClipPath(path, SKClipOperation.Intersect, antialias: true);
-        using (var bitmapPaint = new SKPaint
-        {
-            FilterQuality = Math.Abs(renderScale - 1f) < 0.0001f ? SKFilterQuality.None : SKFilterQuality.High,
-            IsAntialias = Math.Abs(renderScale - 1f) >= 0.0001f,
-        })
-        {
-            canvas.DrawBitmap(sourceBitmap, 0, 0, bitmapPaint);
-        }
-        canvas.Restore();
-
-        DrawOutlineIfNeeded(
-            canvas,
-            path,
-            cutout.Export.OutlineMode,
-            renderScale,
-            left,
-            top,
-            Math.Max(1.35f / Math.Max(renderScale, 0.18f), 0.45f),
-            translateForCrop: true);
-
-        canvas.Flush();
-        return target;
+        return RenderMaskedCrop(sourceBitmap, cutout, left, top, targetWidth, targetHeight,
+            renderScale, ResolveOutlineStrokeWidth(renderScale));
     }
 
     public SKBitmap? RenderInspectorPreviewBitmap(SKBitmap sourceBitmap, CutoutModel cutout, bool splitPreview, double splitRatio)
@@ -94,16 +63,20 @@ public sealed class CutoutRenderService
         var previewWidth = Math.Max(1, (int)Math.Round(cropRect.Width * previewScale));
         var previewHeight = Math.Max(1, (int)Math.Round(cropRect.Height * previewScale));
 
-        using var before = RenderSourceCrop(sourceBitmap, cropRect, previewWidth, previewHeight);
-        using var after = RenderCutoutCrop(sourceBitmap, cutout, cropRect, previewWidth, previewHeight, previewScale);
-
+        // The inspector may be smaller than the export, but its outline is
+        // derived from the same export rule in source-image coordinates.
+        var exportScale = ResolveRenderScale(cropRect.Width, cropRect.Height,
+            cutout.Export.Scale, cutout.Export.TargetPixelSize, out _, out _);
+        var outlineStrokeWidth = ResolveOutlineStrokeWidth(exportScale);
         if (!splitPreview)
         {
-            var preview = new SKBitmap(after.Info);
-            after.CopyTo(preview);
-            return preview;
+            return RenderMaskedCrop(sourceBitmap, cutout, cropRect.Left, cropRect.Top,
+                previewWidth, previewHeight, previewScale, outlineStrokeWidth);
         }
 
+        using var before = RenderSourceCrop(sourceBitmap, cropRect, previewWidth, previewHeight);
+        using var after = RenderMaskedCrop(sourceBitmap, cutout, cropRect.Left, cropRect.Top,
+            previewWidth, previewHeight, previewScale, outlineStrokeWidth);
         var merged = new SKBitmap(before.Width, before.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var canvas = new SKCanvas(merged);
         canvas.Clear(SKColors.Transparent);
@@ -148,42 +121,54 @@ public sealed class CutoutRenderService
         return before;
     }
 
-    private static SKBitmap RenderCutoutCrop(
+    private static SKBitmap RenderMaskedCrop(
         SKBitmap sourceBitmap,
         CutoutModel cutout,
-        SKRectI cropRect,
+        int left,
+        int top,
         int targetWidth,
         int targetHeight,
-        float previewScale)
+        float renderScale,
+        float outlineStrokeWidth)
     {
-        var after = new SKBitmap(targetWidth, targetHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
-        using var canvas = new SKCanvas(after);
-        using var clipPath = GeometryHelper.BuildPath(cutout.Geometry);
+        var geometry = cutout.Geometry;
+        var targetInfo = new SKImageInfo(targetWidth, targetHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
+        var target = new SKBitmap(targetInfo);
+
+        using var canvas = new SKCanvas(target);
+        using var path = GeometryHelper.BuildPath(geometry);
         canvas.Clear(SKColors.Transparent);
 
         canvas.Save();
-        canvas.Scale(previewScale);
-        canvas.Translate(-cropRect.Left, -cropRect.Top);
-        canvas.ClipPath(clipPath, SKClipOperation.Intersect, antialias: true);
-        using (var paint = new SKPaint { FilterQuality = SKFilterQuality.Medium, IsAntialias = true })
+        canvas.Scale(renderScale);
+        canvas.Translate(-left, -top);
+        canvas.ClipPath(path, SKClipOperation.Intersect, antialias: true);
+        using (var bitmapPaint = new SKPaint
         {
-            canvas.DrawBitmap(sourceBitmap, 0, 0, paint);
+            FilterQuality = Math.Abs(renderScale - 1f) < 0.0001f ? SKFilterQuality.None : SKFilterQuality.High,
+            IsAntialias = Math.Abs(renderScale - 1f) >= 0.0001f,
+        })
+        {
+            canvas.DrawBitmap(sourceBitmap, 0, 0, bitmapPaint);
         }
         canvas.Restore();
 
         DrawOutlineIfNeeded(
             canvas,
-            clipPath,
+            path,
             cutout.Export.OutlineMode,
-            scale: previewScale,
-            offsetX: cropRect.Left,
-            offsetY: cropRect.Top,
-            outlineStrokeWidth: Math.Max(1.15f / Math.Max(previewScale, 0.001f), cropRect.Width / 220f),
+            renderScale,
+            left,
+            top,
+            outlineStrokeWidth,
             translateForCrop: true);
 
         canvas.Flush();
-        return after;
+        return target;
     }
+
+    private static float ResolveOutlineStrokeWidth(float exportScale) =>
+        Math.Max(1.35f / Math.Max(exportScale, 0.18f), 0.45f);
 
     private static void DrawOutlineIfNeeded(
         SKCanvas canvas,
