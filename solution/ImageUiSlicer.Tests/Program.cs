@@ -29,6 +29,7 @@ internal static partial class Program
             ("Off-image geometry is rejected", OffImageGeometryIsRejected),
             ("Split preview preserves before/after transparency", SplitPreviewIsCorrect),
             ("Inspector preview includes export padding", InspectorPreviewIncludesExportPadding),
+            ("Inspector outline matches PNG export", InspectorOutlineMatchesPngExport),
             ("Edge cut-outs preserve transparent export padding", EdgeCutoutPreservesTransparentPadding),
             ("Small cut-out previews are not enlarged", SmallCutoutPreviewsAreNotEnlarged),
             ("Large curves use adaptive geometry", LargeCurvesUseAdaptiveGeometry),

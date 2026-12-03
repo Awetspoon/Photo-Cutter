@@ -6,6 +6,14 @@ The format is based on Keep a Changelog and this project follows Semantic Versio
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-03
+
+### Fixed
+- Made cut-out outlines match between the Inspector preview and the exported PNG.
+
+### Improved
+- Removed an unnecessary image render and bitmap copy from the normal Inspector preview.
+
 ## [1.3.0] - 2026-08-06
 
 ### Added

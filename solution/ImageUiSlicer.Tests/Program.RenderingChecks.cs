@@ -51,6 +51,33 @@ internal static partial class Program
             "The inspector crop did not include the same padding as the exported cut-out.");
     }
 
+    private static void InspectorOutlineMatchesPngExport()
+    {
+        using var source = CreateSolidBitmap(1600, 900, SKColors.Coral);
+        var cutout = CreateCutout(
+            "Outlined triangle", new PointF(100, 100), new PointF(1500, 100), new PointF(100, 800));
+        cutout.Export.Padding = 8;
+        cutout.Export.TargetPixelSize = -1;
+        var renderer = new CutoutRenderService();
+
+        foreach (var mode in new[] { "white", "black" })
+        {
+            cutout.Export.OutlineMode = mode;
+            using var export = renderer.RenderCutoutBitmap(source, cutout);
+            using var after = renderer.RenderInspectorPreviewBitmap(source, cutout, false, 0.5);
+            using var split = renderer.RenderInspectorPreviewBitmap(source, cutout, true, 0.05);
+            Require(after is not null && split is not null, $"{mode} outline preview did not render.");
+            Require(export.GetPixel(400, 7).Alpha > 0, $"{mode} outline was not rendered by export.");
+            Require(export.GetPixel(400, 5).Alpha == 0, "The reference PNG padding must be transparent.");
+            for (var y = 3; y < 16; y++)
+            {
+                var expected = export.GetPixel(400, y);
+                Require(after!.GetPixel(400, y) == expected, $"{mode} outline differs from export at y={y}.");
+                Require(split!.GetPixel(400, y) == expected, $"{mode} split outline differs from export at y={y}.");
+            }
+        }
+    }
+
     private static void EdgeCutoutPreservesTransparentPadding()
     {
         using var source = CreateSolidBitmap(20, 20, SKColors.Coral);
